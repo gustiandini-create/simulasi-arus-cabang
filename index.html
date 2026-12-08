@@ -1,494 +1,2344 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Simulasi Analisis Arus Cabang (KVL, KCL & Cramer) — Ideal vs Nyata</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- MathJax -->
-  <script>
-    window.MathJax = {
-      tex: {
-        inlineMath: [['$', '$'], ['\\(', '\\)']],
-        displayMath: [['$$', '$$'], ['\\[', '\\]']],
-        processEscapes: true
-      },
-      svg: { fontCache: 'global' }
-    };
-  </script>
-  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
-  <style>
-    /* Animasi aliran dot SVG */
-    @keyframes dot-flow {
-      from { stroke-dashoffset: 0; }
-      to { stroke-dashoffset: -24; }
-    }
-    .flowing {
-      stroke-dasharray: 6 6;
-      animation: dot-flow 1.2s linear infinite;
-    }
-    .flowing-fast {
-      stroke-dasharray: 6 6;
-      animation: dot-flow 0.6s linear infinite;
-    }
-    .flowing-slow {
-      stroke-dasharray: 6 6;
-      animation: dot-flow 2.2s linear infinite;
-    }
-    .flowing-reverse {
-      stroke-dasharray: 6 6;
-      animation: dot-flow 1.2s linear infinite reverse;
-    }
-    .flowing-reverse-fast {
-      stroke-dasharray: 6 6;
-      animation: dot-flow 0.6s linear infinite reverse;
-    }
-    .flowing-reverse-slow {
-      stroke-dasharray: 6 6;
-      animation: dot-flow 2.2s linear infinite reverse;
-    }
-    /* Badge & tombol mode */
-    .mode-btn.active {
-      background-color: #2563eb;
-      color: white;
-      box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.4);
-    }
-    .err-btn.active {
-      background-color: #f59e0b;
-      color: white;
-    }
-    .badge-ideal {
-      background-color: #10b981;
-      color: white;
-    }
-    .badge-real {
-      background-color: #f59e0b;
-      color: #1e293b;
-    }
-    .card-ideal {
-      border-color: #10b981;
-    }
-    .card-real {
-      border-color: #f59e0b;
-    }
-    /* Transisi halus */
-    .transition-card {
-      transition: border-color 0.25s ease, box-shadow 0.25s ease;
-    }
-    /* Custom scrollbar */
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #f1f5f9; }
-    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 3px; }
-  </style>
-</head>
-<body class="bg-slate-100 text-slate-800 font-sans antialiased">
-  <div class="max-w-7xl mx-auto px-4 py-8">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laboratorium Visual Analisis Arus Cabang — Simulasi Rangkaian DC & AC</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS (XLSX) CDN untuk Export Excel Asli -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- jsPDF CDN untuk Download PDF Langkah Perhitungan Manual -->
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    
+    <!-- MathJax Config -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            svg: { fontCache: 'global' },
+            startup: {
+                ready: () => {
+                    MathJax.startup.defaultReady();
+                    MathJax.startup.promise.then(() => {
+                        if (typeof calculateCircuit === 'function') calculateCircuit();
+                    });
+                }
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 
-    <!-- HEADER -->
-    <header class="text-center mb-10">
-      <h1 class="text-3xl md:text-4xl font-bold text-slate-900 tracking-tight">
-        Simulasi Rangkaian DC — <span class="text-blue-600">Metode Analisis Arus Cabang</span>
-      </h1>
-      <p class="text-slate-600 mt-2 max-w-2xl mx-auto">
-        Studi Rangkaian 2 Loop &amp; Dual Saklar Paralel (Hukum Kirchhoff KVL/KCL &amp; Aturan Cramer)
-      </p>
-      <span class="inline-block mt-3 bg-blue-100 text-blue-800 text-xs font-semibold px-3 py-1 rounded-full">
-        Tugas Simulasi Interaktif — Kondisi Ideal vs. Kondisi Nyata
-      </span>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+            background-image: 
+                radial-gradient(circle at 12% 0%, rgba(14, 165, 233, 0.08) 0%, transparent 45%),
+                radial-gradient(circle at 88% 8%, rgba(139, 92, 246, 0.08) 0%, transparent 45%),
+                linear-gradient(to right, rgba(203, 213, 225, 0.45) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(203, 213, 225, 0.45) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+            color: #0f172a;
+        }
+
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .lab-card {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.07), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+        }
+
+        .lab-subcard {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 999px;
+            background: #cbd5e1;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #0284c7;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(2, 132, 199, 0.45);
+            border: 2px solid #ffffff;
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.18);
+        }
+
+        .dot-flow-dc {
+            stroke-dasharray: 8, 12;
+            animation: dashDc 1s linear infinite;
+        }
+
+        @keyframes dashDc {
+            to {
+                stroke-dashoffset: -40;
+            }
+        }
+
+        .dot-flow-ac {
+            stroke-dasharray: 8, 12;
+            animation: dashAc 1.1s ease-in-out infinite alternate;
+        }
+
+        @keyframes dashAc {
+            0% {
+                stroke-dashoffset: -14;
+            }
+            100% {
+                stroke-dashoffset: 14;
+            }
+        }
+
+        .svg-comp-hover {
+            cursor: pointer;
+            transition: filter 0.18s ease, opacity 0.18s ease;
+        }
+        .svg-comp-hover:hover {
+            filter: drop-shadow(0 2px 6px rgba(2, 132, 199, 0.35));
+            opacity: 0.92;
+        }
+    </style>
+</head>
+<body class="antialiased pb-20 selection:bg-sky-500 selection:text-white">
+
+    <!-- Top Light Lab Navbar -->
+    <header class="sticky top-0 z-40 border-b border-slate-200/90 bg-white/90 backdrop-blur-xl mb-6 shadow-xs">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-600 flex items-center justify-center shadow-md shadow-sky-500/25 border border-sky-400/30 shrink-0">
+                    <i class="fa-solid fa-wave-square text-white text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 border border-sky-200">
+                            DC &amp; AC Circuit Workbench
+                        </span>
+                        <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Interactive Simulator
+                        </span>
+                    </div>
+                    <h1 class="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 mt-0.5">
+                        Laboratorium Visual Analisis Arus Cabang
+                    </h1>
+                </div>
+            </div>
+
+            <!-- Switch Tipe Rangkaian (DC vs AC) & Export -->
+            <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-end">
+                <div class="bg-slate-100 p-1 rounded-xl border border-slate-200 flex items-center shadow-inner">
+                    <button id="btnSupplyDC" onclick="setSupplyType('DC')" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 bg-white text-sky-700 shadow-sm border border-slate-200 cursor-pointer">
+                        <i class="fa-solid fa-battery-full text-sky-600"></i> Rangkaian DC
+                    </button>
+                    <button id="btnSupplyAC" onclick="setSupplyType('AC')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900 cursor-pointer">
+                        <i class="fa-solid fa-wave-square text-indigo-600"></i> Rangkaian AC
+                    </button>
+                </div>
+
+                <button onclick="downloadCalculationPDF()" class="bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md shadow-rose-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-file-pdf text-sm"></i> PDF Langkah Hitung
+                </button>
+            </div>
+        </div>
     </header>
 
-    <!-- PRESET SKENARIO -->
-    <section class="mb-8">
-      <h2 class="text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2">
-        <span class="bg-blue-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">1</span>
-        Preset Skenario Pengujian Parameter
-      </h2>
-      <div class="flex flex-wrap gap-3">
-        <button onclick="applyPreset(1)" class="preset-btn bg-white border border-slate-300 hover:border-blue-500 hover:shadow-md px-4 py-2 rounded-lg text-sm font-medium transition">
-          Skenario 1: V₁=12V, V₂=6V, R₁=4Ω, R₂=2Ω, R₃=6Ω
-        </button>
-        <button onclick="applyPreset(2)" class="preset-btn bg-white border border-slate-300 hover:border-blue-500 hover:shadow-md px-4 py-2 rounded-lg text-sm font-medium transition">
-          Skenario 2: V₁=9V, V₂=9V, R₁=3Ω, R₂=3Ω, R₃=6Ω
-        </button>
-        <button onclick="applyPreset(3)" class="preset-btn bg-white border border-slate-300 hover:border-blue-500 hover:shadow-md px-4 py-2 rounded-lg text-sm font-medium transition">
-          Skenario 3: V₁=15V, V₂=3V, R₁=5Ω, R₂=2Ω, R₃=4Ω
-        </button>
-      </div>
-    </section>
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <!-- PANEL KIRI: KONTROL SAKLAR & PARAMETER + MODE SIMULASI -->
-      <aside class="lg:col-span-1 space-y-5">
-        <!-- Kontrol Saklar -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
-          <h2 class="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
-            <span class="bg-blue-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">2</span>
-            Kontrol Saklar &amp; Parameter
-          </h2>
-          <p class="text-xs text-slate-500 mb-4">Matikan/hidupkan salah satu saklar secara bebas.</p>
-
-          <!-- Saklar S1 & S2 -->
-          <div class="space-y-4">
-            <div class="flex items-center justify-between bg-slate-50 p-3 rounded-lg border border-slate-200">
-              <div>
-                <span class="font-medium text-slate-700">Loop Kiri (S1)</span>
-                <span class="block text-xs text-slate-500">Sumber V₁</span>
-              </div>
-              <button id="toggleS1" onclick="toggleSwitch(1)" class="relative inline-flex h-7 w-12 items-center rounded-full bg-green-500 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400">
-                <span id="knobS1" class="inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 translate-x-6"></span>
-              </button>
-            </div>
-            <div class="flex items-center justify-between bg-slate-50 p-3 rounded-lg border border-slate-200">
-              <div>
-                <span class="font-medium text-slate-700">Loop Kanan (S2)</span>
-                <span class="block text-xs text-slate-500">Sumber V₂</span>
-              </div>
-              <button id="toggleS2" onclick="toggleSwitch(2)" class="relative inline-flex h-7 w-12 items-center rounded-full bg-green-500 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400">
-                <span id="knobS2" class="inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 translate-x-6"></span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Parameter Values -->
-          <div class="mt-5 grid grid-cols-2 gap-3 text-sm">
-            <div class="bg-slate-50 p-2 rounded border border-slate-200">
-              <label class="block text-xs text-slate-500">V₁ (Loop Kiri)</label>
-              <input id="V1" type="number" value="12" step="1" min="0" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none" onchange="updateParams()">
-              <span class="text-xs text-slate-400">Volt</span>
-            </div>
-            <div class="bg-slate-50 p-2 rounded border border-slate-200">
-              <label class="block text-xs text-slate-500">V₂ (Loop Kanan)</label>
-              <input id="V2" type="number" value="6" step="1" min="0" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none" onchange="updateParams()">
-              <span class="text-xs text-slate-400">Volt</span>
-            </div>
-            <div class="bg-slate-50 p-2 rounded border border-slate-200">
-              <label class="block text-xs text-slate-500">R₁</label>
-              <input id="R1" type="number" value="4" step="1" min="0.1" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none" onchange="updateParams()">
-              <span class="text-xs text-slate-400">Ω</span>
-            </div>
-            <div class="bg-slate-50 p-2 rounded border border-slate-200">
-              <label class="block text-xs text-slate-500">R₂</label>
-              <input id="R2" type="number" value="2" step="1" min="0.1" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none" onchange="updateParams()">
-              <span class="text-xs text-slate-400">Ω</span>
-            </div>
-            <div class="bg-slate-50 p-2 rounded border border-slate-200 col-span-2">
-              <label class="block text-xs text-slate-500">R₃ (Tengah)</label>
-              <input id="R3" type="number" value="6" step="1" min="0.1" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none" onchange="updateParams()">
-              <span class="text-xs text-slate-400">Ω</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- MODE SIMULASI & RALAT -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
-          <h2 class="text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2">
-            <span class="bg-amber-500 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">3</span>
-            Mode Simulasi
-          </h2>
-          <p class="text-xs text-slate-500 mb-3">Pilih kondisi ideal (teori) atau kondisi nyata (pengukuran acak).</p>
-
-          <!-- Tombol Mode -->
-          <div class="flex gap-2 mb-4">
-            <button id="modeIdeal" onclick="setMode('ideal')" class="mode-btn active flex-1 py-2 px-3 rounded-lg text-sm font-semibold border border-slate-300 bg-white text-slate-700 transition">
-              Kondisi Ideal
-            </button>
-            <button id="modeReal" onclick="setMode('real')" class="mode-btn flex-1 py-2 px-3 rounded-lg text-sm font-semibold border border-slate-300 bg-white text-slate-700 transition">
-              Kondisi Nyata
-            </button>
-          </div>
-
-          <!-- Panel Ralat (hanya tampil saat mode real) -->
-          <div id="errorPanel" class="hidden mt-3 pt-3 border-t border-slate-200">
-            <label class="block text-sm font-medium text-slate-700 mb-2">Persentase Ralat Alat Ukur</label>
-            <div class="flex gap-2 mb-4">
-              <button onclick="setErrorPercent(1)" class="err-btn flex-1 py-2 rounded-lg text-sm font-semibold border border-slate-300 bg-white text-slate-700 transition" data-err="1">1%</button>
-              <button onclick="setErrorPercent(5)" class="err-btn flex-1 py-2 rounded-lg text-sm font-semibold border border-slate-300 bg-white text-slate-700 transition" data-err="5">5%</button>
-              <button onclick="setErrorPercent(10)" class="err-btn flex-1 py-2 rounded-lg text-sm font-semibold border border-slate-300 bg-white text-slate-700 transition" data-err="10">10%</button>
-            </div>
-            <button onclick="rerunMeasurement()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg shadow transition flex items-center justify-center gap-2">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-              Run / Ambil Data Acak Ulang
-            </button>
-            <p class="text-xs text-slate-400 mt-2 text-center">Setiap klik akan meng-generate ulang angka pengukuran acak.</p>
-          </div>
-        </div>
-      </aside>
-
-      <!-- PANEL KANAN: SKEMA, HASIL ARUS, PERHITUNGAN, TABEL -->
-      <main class="lg:col-span-2 space-y-6">
-        <!-- SKEMA SVG -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
-          <div class="flex justify-between items-center mb-3">
-            <h2 class="text-lg font-semibold text-slate-800 flex items-center gap-2">
-              <span class="bg-blue-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">4</span>
-              Skema Rangkaian Simulasi (Dual Switch S1 &amp; S2)
-            </h2>
-            <span class="text-xs font-medium px-2 py-1 rounded-full bg-blue-100 text-blue-800">Saklar Paralel Active</span>
-          </div>
-
-          <div class="relative bg-slate-50 rounded-lg p-2 border border-slate-200">
-            <svg viewBox="0 0 680 360" class="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
-              <!-- Grid dots -->
-              <defs>
-                <pattern id="dotGrid" width="20" height="20" patternUnits="userSpaceOnUse">
-                  <circle cx="1" cy="1" r="0.7" fill="#cbd5e1" />
-                </pattern>
-              </defs>
-              <rect width="680" height="360" fill="url(#dotGrid)" opacity="0.5"/>
-
-              <!-- Loop Kiri -->
-              <rect x="60" y="60" width="200" height="240" fill="none" stroke="#334155" stroke-width="2.5" rx="4"/>
-              <text x="70" y="50" font-size="12" fill="#475569" font-weight="600">Loop Kiri (V₁)</text>
-
-              <!-- Loop Kanan -->
-              <rect x="420" y="60" width="200" height="240" fill="none" stroke="#334155" stroke-width="2.5" rx="4"/>
-              <text x="430" y="50" font-size="12" fill="#475569" font-weight="600">Loop Kanan (V₂)</text>
-
-              <!-- Cabang tengah -->
-              <line x1="260" y1="100" x2="420" y2="100" stroke="#334155" stroke-width="2.5"/>
-              <line x1="260" y1="260" x2="420" y2="260" stroke="#334155" stroke-width="2.5"/>
-
-              <!-- Komponen R1 (kiri atas) -->
-              <rect x="120" y="55" width="50" height="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
-              <text x="130" y="48" font-size="11" fill="#475569" font-weight="600">R₁</text>
-
-              <!-- R2 (kanan atas) -->
-              <rect x="510" y="55" width="50" height="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
-              <text x="525" y="48" font-size="11" fill="#475569" font-weight="600">R₂</text>
-
-              <!-- R3 (tengah vertikal) -->
-              <rect x="325" y="160" width="10" height="60" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
-              <text x="342" y="195" font-size="11" fill="#475569" font-weight="600">R₃</text>
-
-              <!-- Sumber V1 -->
-              <circle cx="60" cy="180" r="16" fill="none" stroke="#2563eb" stroke-width="2.5"/>
-              <text x="52" y="185" font-size="12" fill="#2563eb" font-weight="700">V₁</text>
-
-              <!-- Sumber V2 -->
-              <circle cx="620" cy="180" r="16" fill="none" stroke="#2563eb" stroke-width="2.5"/>
-              <text x="612" y="185" font-size="12" fill="#2563eb" font-weight="700">V₂</text>
-
-              <!-- Saklar S1 (kiri bawah) -->
-              <g id="switchS1Group">
-                <rect x="90" y="295" width="40" height="10" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2" rx="2"/>
-                <circle cx="95" cy="300" r="4" fill="#475569"/>
-                <circle cx="125" cy="300" r="4" fill="#475569"/>
-                <line id="switchS1Line" x1="95" y1="300" x2="125" y2="300" stroke="#10b981" stroke-width="2.5"/>
-              </g>
-              <text x="80" y="320" font-size="10" fill="#475569">S1</text>
-
-              <!-- Saklar S2 (kanan bawah) -->
-              <g id="switchS2Group">
-                <rect x="550" y="295" width="40" height="10" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2" rx="2"/>
-                <circle cx="555" cy="300" r="4" fill="#475569"/>
-                <circle cx="585" cy="300" r="4" fill="#475569"/>
-                <line id="switchS2Line" x1="555" y1="300" x2="585" y2="300" stroke="#10b981" stroke-width="2.5"/>
-              </g>
-              <text x="540" y="320" font-size="10" fill="#475569">S2</text>
-
-              <!-- Arus I1 (kiri ke kanan, atas) -->
-              <line id="flowI1" x1="120" y1="100" x2="260" y2="100" stroke="#3b82f6" stroke-width="3" class="flowing"/>
-              <text x="160" y="92" font-size="11" fill="#3b82f6" font-weight="700">I₁ →</text>
-
-              <!-- Arus I2 (kanan ke kiri, atas) -->
-              <line id="flowI2" x1="500" y1="100" x2="420" y2="100" stroke="#8b5cf6" stroke-width="3" class="flowing"/>
-              <text x="440" y="92" font-size="11" fill="#8b5cf6" font-weight="700">← I₂</text>
-
-              <!-- Arus I3 (tengah vertikal, atas ke bawah) -->
-              <line id="flowI3" x1="330" y1="120" x2="330" y2="240" stroke="#ec4899" stroke-width="3" class="flowing"/>
-              <text x="340" y="180" font-size="11" fill="#ec4899" font-weight="700">I₃ ↓</text>
-
-              <!-- Node A -->
-              <circle cx="330" cy="100" r="6" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/>
-              <text x="342" y="95" font-size="11" fill="#b45309" font-weight="700">Node A</text>
-            </svg>
-          </div>
-
-          <!-- Ringkasan Hasil Arus & Tegangan -->
-          <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <!-- Card I1 -->
-            <div id="cardI1" class="transition-card bg-blue-50 border-2 border-blue-200 rounded-lg p-3">
-              <div class="flex justify-between items-start">
-                <span class="text-xs font-medium text-blue-700">Arus Cabang 1 (I₁)</span>
-                <span id="dirI1" class="text-[10px] bg-blue-200 text-blue-800 px-1.5 py-0.5 rounded">Searah</span>
-              </div>
-              <div id="valI1" class="text-xl font-bold text-blue-900 mt-1">1.364 A</div>
-              <div id="rangeI1" class="text-[10px] text-slate-500 mt-1 hidden"></div>
-            </div>
-            <!-- Card I2 -->
-            <div id="cardI2" class="transition-card bg-purple-50 border-2 border-purple-200 rounded-lg p-3">
-              <div class="flex justify-between items-start">
-                <span class="text-xs font-medium text-purple-700">Arus Cabang 2 (I₂)</span>
-                <span id="dirI2" class="text-[10px] bg-purple-200 text-purple-800 px-1.5 py-0.5 rounded">Berlawanan</span>
-              </div>
-              <div id="valI2" class="text-xl font-bold text-purple-900 mt-1">-0.273 A</div>
-              <div id="rangeI2" class="text-[10px] text-slate-500 mt-1 hidden"></div>
-            </div>
-            <!-- Card I3 -->
-            <div id="cardI3" class="transition-card bg-pink-50 border-2 border-pink-200 rounded-lg p-3">
-              <div class="flex justify-between items-start">
-                <span class="text-xs font-medium text-pink-700">Arus Tengah (I₃)</span>
-                <span id="dirI3" class="text-[10px] bg-pink-200 text-pink-800 px-1.5 py-0.5 rounded">Searah</span>
-              </div>
-              <div id="valI3" class="text-xl font-bold text-pink-900 mt-1">1.091 A</div>
-              <div id="rangeI3" class="text-[10px] text-slate-500 mt-1 hidden"></div>
-            </div>
-            <!-- Card VA & Daya -->
-            <div id="cardVA" class="transition-card bg-amber-50 border-2 border-amber-200 rounded-lg p-3">
-              <div class="text-xs font-medium text-amber-700">Tegangan Node A (V<sub>A</sub>)</div>
-              <div id="valVA" class="text-xl font-bold text-amber-900 mt-1">6.55 V</div>
-              <div class="text-xs font-medium text-amber-700 mt-2">Daya Total</div>
-              <div id="valPower" class="text-lg font-bold text-amber-900">14.73 W</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- PERHITUNGAN KVL/KCL & CRAMER -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
-          <h2 class="text-lg font-semibold text-slate-800 mb-2 flex items-center gap-2">
-            <span class="bg-blue-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">5</span>
-            Perhitungan Arus Cabang: Hukum Kirchhoff (KVL &amp; KCL) serta Aturan Cramer
-          </h2>
-          <p class="text-sm text-slate-500 mb-4">Penurunan persamaan Hukum Kirchhoff dan penyelesaian matriks Aturan Cramer secara langsung sesuai nilai parameter aktif.</p>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <!-- KCL/KVL -->
-            <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
-              <h3 class="font-semibold text-slate-700 mb-2 text-sm">1. Perhitungan Hukum Kirchhoff (KCL &amp; KVL)</h3>
-              <div class="text-sm space-y-2 text-slate-600">
-                <p><strong>KCL di Node A:</strong> \(\sum I_{masuk} = \sum I_{keluar} \implies I_3 = I_1 + I_2\)</p>
-                <p><strong>KVL Loop 1:</strong> \(V_1 - I_1R_1 - I_3R_3 = 0 \implies (R_1+R_3)I_1 + R_3I_2 = V_1\)</p>
-                <p><strong>KVL Loop 2:</strong> \(V_2 - I_2R_2 - I_3R_3 = 0 \implies R_3I_1 + (R_2+R_3)I_2 = V_2\)</p>
-                <hr class="border-slate-200 my-2">
-                <p><strong>Substitusi Angka:</strong></p>
-                <p id="eqLoop1">\((4+6)I_1 + 6I_2 = 12 \implies 10I_1 + 6I_2 = 12\)</p>
-                <p id="eqLoop2">\(6I_1 + (2+6)I_2 = 6 \implies 6I_1 + 8I_2 = 6\)</p>
-                <p id="eqKCL">\(I_3 = 1.3636 + (-0.2727) = 1.0909 \text{ A}\)</p>
-              </div>
-            </div>
-
-            <!-- Cramer -->
-            <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
-              <h3 class="font-semibold text-slate-700 mb-2 text-sm">2. Penyelesaian Matriks (Aturan Cramer)</h3>
-              <div class="text-sm text-slate-600 space-y-2">
-                <p>Bentuk matriks \([A][X] = [B]\):</p>
-                <div class="bg-white p-2 rounded border border-slate-200 inline-block">
-                  \(\begin{bmatrix} R_1+R_3 & R_3 \\ R_3 & R_2+R_3 \end{bmatrix} \begin{bmatrix} I_1 \\ I_2 \end{bmatrix} = \begin{bmatrix} V_1 \\ V_2 \end{bmatrix}\)
+        <!-- Preset Skenario Bar -->
+        <section class="lab-card p-4 sm:p-5 rounded-2xl">
+            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-600 shrink-0">
+                        <i class="fa-solid fa-sliders"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold text-slate-900">Preset Skenario Pengujian (<span id="presetTypeLabel" class="text-sky-600">DC</span>)</h2>
+                        <p class="text-xs text-slate-500">Pilih skenario cepat untuk menguji variasi arah arus, fasa, &amp; beban kompleks</p>
+                    </div>
                 </div>
-                <p class="mt-2">Substitusi angka:</p>
-                <div id="matrixNumeric" class="bg-white p-2 rounded border border-slate-200 inline-block">
-                  \(\begin{bmatrix} 10 & 6 \\ 6 & 8 \end{bmatrix} \begin{bmatrix} I_1 \\ I_2 \end{bmatrix} = \begin{bmatrix} 12 \\ 6 \end{bmatrix}\)
+                <div id="scenarioButtonsContainer" class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full lg:w-auto">
                 </div>
-                <hr class="border-slate-200 my-2">
-                <p class="font-medium text-slate-700">Langkah Determinan:</p>
-                <div id="cramerSteps" class="text-xs space-y-1 bg-white p-2 rounded border border-slate-200">
-                  <p>\(\Delta = (10 \times 8) - (6 \times 6) = 80 - 36 = 44\)</p>
-                  <p>\(\Delta_1 = (12 \times 8) - (6 \times 6) = 96 - 36 = 60 \implies I_1 = 60/44 = 1.3636\)</p>
-                  <p>\(\Delta_2 = (10 \times 6) - (12 \times 6) = 60 - 72 = -12 \implies I_2 = -12/44 = -0.2727\)</p>
-                  <p>\(I_3 = I_1 + I_2 = 1.3636 - 0.2727 = 1.0909\)</p>
-                </div>
-              </div>
             </div>
-          </div>
+        </section>
+
+        <!-- Main Workspace Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left Column: Instrument Control Rack -->
+            <div class="lg:col-span-5 lab-card p-5 sm:p-6 rounded-2xl space-y-5 h-fit">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-3.5">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-microchip text-sky-600"></i> Rak Kontrol Komponen
+                        </h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Atur parameter sumber, frekuensi, saklar, dan elemen cabang</p>
+                    </div>
+                    <span id="supplyBadge" class="text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200">
+                        DC Searah
+                    </span>
+                </div>
+
+                <!-- Panel Khusus Frekuensi AC -->
+                <div id="acFrequencyPanel" class="hidden bg-indigo-50/70 p-4 rounded-xl border border-indigo-200 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-indigo-900 flex items-center gap-1.5">
+                            <i class="fa-solid fa-wave-square text-indigo-600"></i> Frekuensi Sumber AC ($f$)
+                        </span>
+                        <span id="omegaDisplay" class="text-[11px] font-mono font-bold bg-white text-indigo-700 px-2.5 py-0.5 rounded-md border border-indigo-200">
+                            $\omega = 314.16\text{ rad/s}$
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <input type="range" id="freqSlider" min="10" max="500" step="5" value="50" class="flex-1 cursor-pointer" oninput="updateAcFrequency(this.value)">
+                        <div class="flex items-center">
+                            <input type="number" id="freqNum" min="1" max="5000" step="1" value="50" class="w-16 px-2 py-1 text-right font-mono font-bold text-xs bg-white text-slate-900 border border-indigo-300 rounded-lg" oninput="updateAcFrequency(this.value)">
+                            <span class="text-xs font-bold text-indigo-800 ml-1">Hz</span>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 pt-0.5">
+                        <button onclick="updateAcFrequency(50)" class="px-2 py-0.5 text-[10px] font-bold bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded cursor-pointer">50 Hz (PLN)</button>
+                        <button onclick="updateAcFrequency(60)" class="px-2 py-0.5 text-[10px] font-bold bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded cursor-pointer">60 Hz</button>
+                        <button onclick="updateAcFrequency(100)" class="px-2 py-0.5 text-[10px] font-bold bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded cursor-pointer">100 Hz</button>
+                        <button onclick="updateAcFrequency(400)" class="px-2 py-0.5 text-[10px] font-bold bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded cursor-pointer">400 Hz</button>
+                    </div>
+                </div>
+
+                <!-- Mode Simulasi: Ideal vs Nyata -->
+                <div class="lab-subcard p-4 rounded-xl space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Mode Pengukuran Alat</span>
+                        <span id="modeIndicator" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">Teoritis (0%)</span>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btnModeIdeal" onclick="setSimulationMode('ideal')" class="py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 bg-sky-600 text-white border-sky-600 shadow-sm cursor-pointer">
+                            <i class="fa-solid fa-bullseye"></i> Kondisi Ideal
+                        </button>
+                        <button id="btnModeReal" onclick="setSimulationMode('real')" class="py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 bg-white text-slate-700 border-slate-300 hover:bg-slate-100 cursor-pointer">
+                            <i class="fa-solid fa-flask"></i> Kondisi Nyata
+                        </button>
+                    </div>
+
+                    <div id="realModePanel" class="hidden pt-2.5 border-t border-slate-200 space-y-2.5">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-semibold text-slate-700">Toleransi Ralat Alat:</span>
+                            <span class="text-xs text-amber-700 font-mono font-bold" id="toleranceText">± 5%</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button onclick="setTolerance(0.01)" id="tolBtn1" class="tol-btn py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-amber-50 transition cursor-pointer">
+                                1%
+                            </button>
+                            <button onclick="setTolerance(0.05)" id="tolBtn5" class="tol-btn py-1.5 rounded-lg text-xs font-bold border border-amber-500 bg-amber-500 text-white shadow-sm transition cursor-pointer">
+                                5%
+                            </button>
+                            <button onclick="setTolerance(0.10)" id="tolBtn10" class="tol-btn py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-amber-50 transition cursor-pointer">
+                                10%
+                            </button>
+                        </div>
+                        <button onclick="runMeasurement()" class="w-full py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-extrabold text-xs rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-shuffle"></i> Ambil Sampel Acak Ulang
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Kontrol Dual Saklar -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-sky-50/70 p-3 rounded-xl border border-sky-200 text-center space-y-2">
+                        <span class="text-[11px] font-bold text-sky-800 block uppercase tracking-wider">Cabang 1 (Kiri)</span>
+                        <button id="s1Btn" onclick="toggleSwitch(1)" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs transition cursor-pointer">
+                            <i class="fa-solid fa-power-off"></i> S1: ON
+                        </button>
+                    </div>
+
+                    <div class="bg-emerald-50/70 p-3 rounded-xl border border-emerald-200 text-center space-y-2">
+                        <span class="text-[11px] font-bold text-emerald-800 block uppercase tracking-wider">Cabang 2 (Kanan)</span>
+                        <button id="s2Btn" onclick="toggleSwitch(2)" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs transition cursor-pointer">
+                            <i class="fa-solid fa-power-off"></i> S2: ON
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tab Navigasi Cabang -->
+                <div class="space-y-3">
+                    <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+                        <button onclick="selectBranchTab(1)" id="tabBranch1" class="py-1.5 px-2 rounded-lg text-xs font-extrabold bg-white text-sky-700 shadow-xs border border-slate-200 transition cursor-pointer">
+                            Cabang 1
+                        </button>
+                        <button onclick="selectBranchTab(2)" id="tabBranch2" class="py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-emerald-700 transition cursor-pointer">
+                            Cabang 2
+                        </button>
+                        <button onclick="selectBranchTab(3)" id="tabBranch3" class="py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-purple-700 transition cursor-pointer">
+                            Cabang 3
+                        </button>
+                    </div>
+
+                    <!-- Kontainer Dinamis Komponen per Cabang -->
+                    <div id="branchComponentEditor" class="lab-subcard p-4 rounded-xl space-y-4">
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi -->
+                <div class="pt-1 space-y-2.5">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button onclick="recordExperiment()" class="py-2.5 px-3 bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-plus-circle"></i> Catat ke Log
+                        </button>
+                        <button onclick="downloadCalculationPDF()" class="py-2.5 px-3 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-solid fa-file-pdf"></i> PDF Langkah Hitung
+                        </button>
+                    </div>
+                    <button onclick="resetValues()" class="w-full py-2 bg-white hover:bg-slate-100 text-slate-700 font-semibold rounded-xl text-xs border border-slate-300 transition flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-rotate-left"></i> Reset ke Parameter Default
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Column: Interactive Light Canvas, Telemetry Cards & Charts -->
+            <div class="lg:col-span-7 space-y-6">
+
+                <!-- Interactive SVG Circuit Diagram -->
+                <div class="lab-card p-5 sm:p-6 rounded-2xl space-y-3.5 relative">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <div>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                                <i class="fa-solid fa-diagram-project text-sky-600"></i> Kanvas Skema Rangkaian Interaktif
+                            </h2>
+                            <p class="text-[11px] text-slate-500">Klik simbol komponen ($R$, $L$, $C$, atau Sumber) pada skema untuk mengukur tegangan jatuh &amp; daya komponen.</p>
+                        </div>
+                        <span id="circuitHeaderBadge" class="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full flex items-center gap-1.5 font-bold">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Mode Ideal (0% Ralat)
+                        </span>
+                    </div>
+                    
+                    <!-- SVG Canvas Light Theme -->
+                    <div class="w-full overflow-x-auto flex justify-center bg-[#f8fafc] rounded-xl p-3 border border-slate-200 shadow-inner relative">
+                        <svg id="circuitSvg" viewBox="0 0 640 350" class="w-full max-w-2xl h-auto font-sans select-none">
+                            <defs>
+                                <pattern id="gridLight" width="20" height="20" patternUnits="userSpaceOnUse">
+                                    <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e2e8f0" stroke-width="0.8"/>
+                                </pattern>
+                                <marker id="arrow-blue" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#0284c7"/>
+                                </marker>
+                                <marker id="arrow-emerald" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#059669"/>
+                                </marker>
+                                <marker id="arrow-purple" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/>
+                                </marker>
+                            </defs>
+                            <rect width="640" height="350" fill="url(#gridLight)" rx="8"/>
+
+                            <!-- Base Wires -->
+                            <path d="M 80 175 L 80 52 L 320 52" fill="none" stroke="#334155" stroke-width="3.5"/>
+                            <path d="M 320 52 L 560 52 L 560 175" fill="none" stroke="#334155" stroke-width="3.5"/>
+                            <path d="M 320 52 L 320 302" fill="none" stroke="#334155" stroke-width="3.5"/>
+                            <path d="M 560 175 L 560 302 L 320 302" fill="none" stroke="#334155" stroke-width="3.5"/>
+                            <path d="M 320 302 L 80 302 L 80 175" fill="none" stroke="#334155" stroke-width="3.5"/>
+
+                            <!-- JALUR ANIMASI ALIRAN ARUS -->
+                            <path id="flow1" d="M 80 175 L 80 52 L 320 52 L 320 302 L 80 302 L 80 175" fill="none" stroke="#0284c7" stroke-width="3" class="dot-flow-dc" stroke-linecap="round"/>
+                            <path id="flow2" d="M 560 175 L 560 52 L 320 52 L 320 302 L 560 302 L 560 175" fill="none" stroke="#059669" stroke-width="3" class="dot-flow-dc" stroke-linecap="round"/>
+                            <path id="flow3" d="M 320 52 L 320 302" fill="none" stroke="#7c3aed" stroke-width="3.5" class="dot-flow-dc" stroke-linecap="round"/>
+
+                            <!-- SAKLAR S1 (Kiri Bawah) -->
+                            <g transform="translate(190, 302)" class="svg-comp-hover" onclick="toggleSwitch(1)">
+                                <rect x="-26" y="-12" width="52" height="24" fill="#f8fafc" rx="4"/>
+                                <circle cx="-18" cy="0" r="4" fill="#334155"/>
+                                <circle cx="18" cy="0" r="4" fill="#334155"/>
+                                <line id="switchBlade1" x1="-18" y1="0" x2="16" y2="0" stroke="#d97706" stroke-width="3.5" stroke-linecap="round"/>
+                                <text x="0" y="21" text-anchor="middle" font-weight="bold" font-size="11" fill="#b45309">Saklar S1</text>
+                            </g>
+
+                            <!-- SAKLAR S2 (Kanan Bawah) -->
+                            <g transform="translate(450, 302)" class="svg-comp-hover" onclick="toggleSwitch(2)">
+                                <rect x="-26" y="-12" width="52" height="24" fill="#f8fafc" rx="4"/>
+                                <circle cx="-18" cy="0" r="4" fill="#334155"/>
+                                <circle cx="18" cy="0" r="4" fill="#334155"/>
+                                <line id="switchBlade2" x1="-18" y1="0" x2="16" y2="0" stroke="#d97706" stroke-width="3.5" stroke-linecap="round"/>
+                                <text x="0" y="21" text-anchor="middle" font-weight="bold" font-size="11" fill="#b45309">Saklar S2</text>
+                            </g>
+
+                            <!-- Layer Dinamis untuk Komponen Zig-Zag, Kumparan L, Kapasitor C & Sumber -->
+                            <g id="dynamicComponentsLayer"></g>
+
+                            <!-- Arrows -->
+                            <g id="svgI1Arrow">
+                                <line id="arrowLine1" x1="242" y1="52" x2="278" y2="52" stroke="#0284c7" stroke-width="3" marker-end="url(#arrow-blue)"/>
+                                <text x="260" y="39" text-anchor="middle" font-weight="bold" font-size="12.5" fill="#0369a1" id="svgI1Text">I1</text>
+                            </g>
+                            <g id="svgI2Arrow">
+                                <line id="arrowLine2" x1="398" y1="52" x2="362" y2="52" stroke="#059669" stroke-width="3" marker-end="url(#arrow-emerald)"/>
+                                <text x="380" y="39" text-anchor="middle" font-weight="bold" font-size="12.5" fill="#047857" id="svgI2Text">I2</text>
+                            </g>
+                            <g id="svgI3Arrow">
+                                <line id="arrowLine3" x1="320" y1="78" x2="320" y2="110" stroke="#7c3aed" stroke-width="3" marker-end="url(#arrow-purple)"/>
+                                <text x="303" y="98" text-anchor="end" font-weight="bold" font-size="12.5" fill="#6d28d9" id="svgI3Text">I3</text>
+                            </g>
+
+                            <!-- Ground Symbol di Node B -->
+                            <g transform="translate(320, 302)">
+                                <circle cx="0" cy="0" r="5" fill="#0f172a"/>
+                                <line x1="0" y1="5" x2="0" y2="16" stroke="#334155" stroke-width="2.5"/>
+                                <line x1="-12" y1="16" x2="12" y2="16" stroke="#334155" stroke-width="2.5"/>
+                                <line x1="-8" y1="21" x2="8" y2="21" stroke="#334155" stroke-width="2"/>
+                                <line x1="-4" y1="26" x2="4" y2="26" stroke="#334155" stroke-width="2"/>
+                            </g>
+
+                            <!-- Node A & Loop Labels -->
+                            <circle cx="320" cy="52" r="5.5" fill="#0f172a"/>
+                            <text x="320" y="36" text-anchor="middle" font-weight="bold" font-size="12.5" fill="#0f172a">Node A</text>
+
+                            <text x="200" y="182" text-anchor="middle" fill="#64748b" font-size="12" font-weight="bold">LOOP 1 ↻</text>
+                            <text x="440" y="182" text-anchor="middle" fill="#64748b" font-size="12" font-weight="bold">LOOP 2 ↺</text>
+                        </svg>
+                    </div>
+
+                    <!-- Kotak Multimeter / Probe Inspeksi Komponen -->
+                    <div id="componentProbeBox" class="bg-slate-50 text-slate-700 px-4 py-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2.5">
+                            <span class="bg-amber-100 text-amber-800 px-2.5 py-1 rounded-lg font-bold border border-amber-200 shrink-0">
+                                <i class="fa-solid fa-crosshairs mr-1"></i> Probe Komponen
+                            </span>
+                            <span id="probeMessage" class="text-slate-600">Klik komponen ($R$, $L$, $C$, atau Sumber) di skema untuk membaca tegangan jatuh &amp; daya komponen.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Telemetry Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div class="lab-card p-4 rounded-2xl border-l-4 border-l-sky-600">
+                        <div class="text-[11px] font-bold text-sky-700 uppercase tracking-wider">Arus Cabang 1 ($I_1$)</div>
+                        <div class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1.5 font-mono" id="cardI1">1.364 A</div>
+                        <div class="text-[11px] text-slate-600 mt-1.5 flex items-center gap-1 font-medium" id="dirI1">
+                            <i class="fa-solid fa-arrow-right text-sky-600"></i> Searah Asumsi
+                        </div>
+                        <div id="rangeI1" class="hidden mt-2 pt-1.5 border-t border-slate-200 text-[11px] font-mono text-sky-700"></div>
+                    </div>
+
+                    <div class="lab-card p-4 rounded-2xl border-l-4 border-l-emerald-600">
+                        <div class="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Arus Cabang 2 ($I_2$)</div>
+                        <div class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1.5 font-mono" id="cardI2">-0.273 A</div>
+                        <div class="text-[11px] text-slate-600 mt-1.5 flex items-center gap-1 font-medium" id="dirI2">
+                            <i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Berlawanan Asumsi
+                        </div>
+                        <div id="rangeI2" class="hidden mt-2 pt-1.5 border-t border-slate-200 text-[11px] font-mono text-emerald-700"></div>
+                    </div>
+
+                    <div class="lab-card p-4 rounded-2xl border-l-4 border-l-purple-600">
+                        <div class="text-[11px] font-bold text-purple-700 uppercase tracking-wider">Arus Tengah ($I_3$)</div>
+                        <div class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1.5 font-mono" id="cardI3">1.091 A</div>
+                        <div class="text-[11px] text-slate-600 mt-1.5 flex items-center gap-1 font-medium" id="dirI3">
+                            <i class="fa-solid fa-arrow-down text-purple-600"></i> $I_3 = I_1 + I_2$
+                        </div>
+                        <div id="rangeI3" class="hidden mt-2 pt-1.5 border-t border-slate-200 text-[11px] font-mono text-purple-700"></div>
+                    </div>
+
+                    <div class="lab-card p-4 rounded-2xl border-l-4 border-l-amber-500">
+                        <div class="text-[11px] font-bold text-amber-700 uppercase tracking-wider">Tegangan Node A ($V_A$)</div>
+                        <div class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1.5 font-mono" id="valVa">6.55 V</div>
+                        <div class="text-[11px] text-slate-600 mt-1.5 font-mono" id="valPowerSummary">
+                            Daya Aktif: <span class="font-bold text-amber-700" id="valPtotal">14.73 W</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kotak Analisis Fisis Rangkaian Dinamis -->
+                <div class="bg-amber-50/90 border border-amber-200 p-4 rounded-2xl flex items-start gap-3.5">
+                    <div class="bg-amber-100 text-amber-700 p-2.5 rounded-xl border border-amber-300 shrink-0 mt-0.5">
+                        <i class="fa-solid fa-lightbulb text-base"></i>
+                    </div>
+                    <div class="space-y-1 text-xs sm:text-sm text-slate-700">
+                        <h3 class="font-bold text-amber-900">
+                            Interpretasi Fisis &amp; Arah Arus / Fasa
+                        </h3>
+                        <p id="physicalInsightText" class="leading-relaxed text-slate-700">
+                            Memuat analisis fisis rangkaian...
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Grafik Perbandingan Mini -->
+                <div class="lab-card p-5 rounded-2xl space-y-3.5">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-simple text-sky-600"></i> Perbandingan Magnitudo: Ideal vs Terbaca
+                        </h3>
+                        <div class="flex items-center gap-4 text-xs text-slate-500 font-medium">
+                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-slate-400 inline-block"></span> Teori (Ideal)</span>
+                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-600 inline-block"></span> Hasil Terbaca</span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1 text-xs">
+                        <!-- Bar Chart I1 -->
+                        <div class="lab-subcard p-3.5 rounded-xl space-y-2">
+                            <div class="flex justify-between font-bold text-sky-700">
+                                <span>Cabang $|I_1|$</span>
+                                <span id="chartDiff1" class="font-mono text-slate-500">0.00%</span>
+                            </div>
+                            <div class="space-y-2">
+                                <div>
+                                    <div class="flex justify-between text-[11px] text-slate-500 mb-1"><span>Ideal</span><span id="chartIdealVal1">0 A</span></div>
+                                    <div class="w-full bg-slate-200 rounded-full h-2">
+                                        <div id="barIdeal1" class="bg-slate-400 h-2 rounded-full transition-all duration-300" style="width: 50%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-[11px] text-sky-700 font-bold mb-1"><span>Terbaca</span><span id="chartSimVal1">0 A</span></div>
+                                    <div class="w-full bg-sky-100 rounded-full h-2">
+                                        <div id="barSim1" class="bg-sky-600 h-2 rounded-full transition-all duration-300" style="width: 50%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bar Chart I2 -->
+                        <div class="lab-subcard p-3.5 rounded-xl space-y-2">
+                            <div class="flex justify-between font-bold text-emerald-700">
+                                <span>Cabang $|I_2|$</span>
+                                <span id="chartDiff2" class="font-mono text-slate-500">0.00%</span>
+                            </div>
+                            <div class="space-y-2">
+                                <div>
+                                    <div class="flex justify-between text-[11px] text-slate-500 mb-1"><span>Ideal</span><span id="chartIdealVal2">0 A</span></div>
+                                    <div class="w-full bg-slate-200 rounded-full h-2">
+                                        <div id="barIdeal2" class="bg-slate-400 h-2 rounded-full transition-all duration-300" style="width: 50%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-[11px] text-emerald-700 font-bold mb-1"><span>Terbaca</span><span id="chartSimVal2">0 A</span></div>
+                                    <div class="w-full bg-emerald-100 rounded-full h-2">
+                                        <div id="barSim2" class="bg-emerald-600 h-2 rounded-full transition-all duration-300" style="width: 50%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bar Chart I3 -->
+                        <div class="lab-subcard p-3.5 rounded-xl space-y-2">
+                            <div class="flex justify-between font-bold text-purple-700">
+                                <span>Cabang $|I_3|$</span>
+                                <span id="chartDiff3" class="font-mono text-slate-500">0.00%</span>
+                            </div>
+                            <div class="space-y-2">
+                                <div>
+                                    <div class="flex justify-between text-[11px] text-slate-500 mb-1"><span>Ideal</span><span id="chartIdealVal3">0 A</span></div>
+                                    <div class="w-full bg-slate-200 rounded-full h-2">
+                                        <div id="barIdeal3" class="bg-slate-400 h-2 rounded-full transition-all duration-300" style="width: 50%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-[11px] text-purple-700 font-bold mb-1"><span>Terbaca</span><span id="chartSimVal3">0 A</span></div>
+                                    <div class="w-full bg-purple-100 rounded-full h-2">
+                                        <div id="barSim3" class="bg-purple-600 h-2 rounded-full transition-all duration-300" style="width: 50%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
         </div>
 
-        <!-- TABEL PEMBUKTIAN KEAKURATAN -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
-          <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-            <h2 class="text-lg font-semibold text-slate-800 flex items-center gap-2">
-              <span class="bg-blue-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">6</span>
-              Pembuktian Keakuratan: Perhitungan Manual vs Hasil Simulasi
-            </h2>
-            <span id="accuracyBadge" class="badge-ideal text-xs font-bold px-3 py-1 rounded-full shadow-sm">Mode Ideal — Error 0.00%</span>
-          </div>
-          <p class="text-sm text-slate-500 mb-4">Memenuhi syarat verifikasi keakuratan perhitungan matematika dengan Hukum Kirchhoff (KVL &amp; KCL)</p>
+        <!-- Section: Verification Table & Neraca Kekekalan Daya -->
+        <section class="lab-card p-5 sm:p-6 rounded-2xl space-y-5">
+            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 border-b border-slate-200 pb-4">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-scale-balanced text-sky-600"></i> Ringkasan Hasil &amp; Neraca Kekekalan Daya
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Perbandingan hasil analisis teoritis terhadap pembacaan simulasi serta keseimbangan daya rangkaian.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="bg-emerald-50 text-emerald-800 text-xs font-bold px-3 py-1.5 rounded-full border border-emerald-200" id="statusBadge">
+                        <i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> Mode Ideal: Terverifikasi (Error 0.00%)
+                    </span>
+                    <button onclick="downloadCalculationPDF()" class="px-3.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-file-pdf"></i> Download PDF Langkah Hitung
+                    </button>
+                </div>
+            </div>
 
-          <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left border-collapse">
-              <thead>
-                <tr class="bg-slate-100 text-slate-700">
-                  <th class="p-2 border border-slate-200 font-semibold">Parameter / Variabel</th>
-                  <th class="p-2 border border-slate-200 font-semibold">Formula Matematika (KVL/KCL)</th>
-                  <th class="p-2 border border-slate-200 font-semibold">Kondisi Ideal (Teori)</th>
-                  <th class="p-2 border border-slate-200 font-semibold">Hasil Simulasi</th>
-                  <th class="p-2 border border-slate-200 font-semibold">Selisih / Error</th>
-                </tr>
-              </thead>
-              <tbody id="accuracyTableBody" class="text-slate-600">
-                <!-- diisi JS -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </main>
-    </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-sm text-left text-slate-700">
+                    <thead class="text-[11px] text-slate-600 uppercase bg-slate-100 border-b border-slate-200">
+                        <tr>
+                            <th class="px-4 py-3.5">Parameter / Variabel</th>
+                            <th class="px-4 py-3.5">Metode Analisis</th>
+                            <th class="px-4 py-3.5">Kondisi Ideal (Teori)</th>
+                            <th class="px-4 py-3.5" id="simColumnHeader">Hasil Simulasi (Ideal)</th>
+                            <th class="px-4 py-3.5 text-center">Selisih / Ralat Aktual</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 font-mono text-xs sm:text-sm bg-white">
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="px-4 py-3 font-bold font-sans text-slate-900">Arus Cabang 1 ($I_1$)</td>
+                            <td class="px-4 py-3 font-sans text-xs text-slate-500">KVL Loop 1 &amp; Matriks Cramer</td>
+                            <td class="px-4 py-3 font-bold text-sky-700" id="calcI1">1.3636 A</td>
+                            <td class="px-4 py-3 font-bold text-sky-700" id="simI1">1.3636 A</td>
+                            <td class="px-4 py-3 text-center text-emerald-700 font-bold" id="errI1">0.00 %</td>
+                        </tr>
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="px-4 py-3 font-bold font-sans text-slate-900">Arus Cabang 2 ($I_2$)</td>
+                            <td class="px-4 py-3 font-sans text-xs text-slate-500">KVL Loop 2 &amp; Matriks Cramer</td>
+                            <td class="px-4 py-3 font-bold text-emerald-700" id="calcI2">-0.2727 A</td>
+                            <td class="px-4 py-3 font-bold text-emerald-700" id="simI2">-0.2727 A</td>
+                            <td class="px-4 py-3 text-center text-emerald-700 font-bold" id="errI2">0.00 %</td>
+                        </tr>
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="px-4 py-3 font-bold font-sans text-slate-900">Arus Tengah ($I_3$)</td>
+                            <td class="px-4 py-3 font-sans text-xs text-slate-500">Hukum Arus Kirchhoff (KCL Node A)</td>
+                            <td class="px-4 py-3 font-bold text-purple-700" id="calcI3">1.0909 A</td>
+                            <td class="px-4 py-3 font-bold text-purple-700" id="simI3">1.0909 A</td>
+                            <td class="px-4 py-3 text-center text-emerald-700 font-bold" id="errI3">0.00 %</td>
+                        </tr>
+                        <tr class="bg-slate-50/80 hover:bg-slate-100/70 transition">
+                            <td class="px-4 py-3 font-bold font-sans text-slate-900" id="powerRowLabel">Neraca Daya Aktif ($\sum P_{\text{sumber}}$ vs $\sum P_{\text{beban}}$)</td>
+                            <td class="px-4 py-3 font-sans text-xs text-slate-500">Teorema Tellegen (Kekekalan Daya)</td>
+                            <td class="px-4 py-3 font-bold text-amber-700" id="powerIdealText">14.73 W = 14.73 W</td>
+                            <td class="px-4 py-3 font-bold text-amber-700" id="powerSimText">14.73 W vs 14.73 W</td>
+                            <td class="px-4 py-3 text-center text-emerald-700 font-bold" id="errPower">0.00 %</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
-    <!-- FOOTER -->
-    <footer class="mt-10 text-center text-xs text-slate-400 border-t border-slate-200 pt-4">
-      Simulasi Analisis Arus Cabang — KVL, KCL &amp; Aturan Cramer · Kondisi Ideal vs. Kondisi Nyata
-    </footer>
-  </div>
+        <!-- Section: Log Pengambilan Data Praktikum & Export Excel (.xlsx) -->
+        <section class="lab-card p-5 sm:p-6 rounded-2xl space-y-5">
+            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-b border-slate-200 pb-4">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-table-list text-sky-600"></i> Log Data Praktikum &amp; Export Excel (.xlsx)
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Rekam percobaan DC maupun AC berulang untuk menghitung rata-rata, standar deviasi, serta mengunduh file Excel.</p>
+                </div>
+                
+                <div class="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+                    <div class="relative flex-1 sm:flex-none">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 text-xs">
+                            <i class="fa-solid fa-user-pen"></i>
+                        </span>
+                        <input type="text" id="studentIdentity" placeholder="Nama / NIM / Kelompok..." class="pl-8 pr-3 py-2 text-xs bg-white text-slate-900 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 w-full sm:w-56 placeholder-slate-400">
+                    </div>
+                    <button onclick="recordExperiment()" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-plus"></i> Catat Data
+                    </button>
+                    <button onclick="exportToExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-file-excel"></i> Download Excel (.xlsx)
+                    </button>
+                    <button onclick="clearExperimentLogs()" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-trash-can"></i> Hapus Log
+                    </button>
+                </div>
+            </div>
 
-  <script>
-    // ======================= STATE =======================
-    const state = {
-      S1: true,          // saklar loop kiri
-      S2: true,          // saklar loop kanan
-      V1: 12,
-      V2: 6,
-      R1: 4,
-      R2: 2,
-      R3: 6,
-      mode: 'ideal',     // 'ideal' | 'real'
-      errorPercent: 5,   // 1, 5, 10 (hanya saat real)
-      measurement: {     // hasil pengukuran nyata (acak) — diisi ulang oleh rerunMeasurement()
-        I1: 0,
-        I2: 0,
-        I3: 0
-      },
-      lastIdeal: {       // cache nilai ideal terakhir
-        I1: 0,
-        I2: 0,
-        I3: 0,
-        VA: 0,
-        power: 0
-      }
-    };
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                <table class="w-full text-xs text-left text-slate-700">
+                    <thead class="text-[11px] text-slate-600 uppercase bg-slate-100 border-b border-slate-200">
+                        <tr>
+                            <th class="px-3 py-3 text-center">No</th>
+                            <th class="px-3 py-3">Tipe &amp; Mode</th>
+                            <th class="px-3 py-3">Parameter Ekivalen</th>
+                            <th class="px-3 py-3 text-center">Saklar</th>
+                            <th class="px-3 py-3 text-right text-sky-700">$I_1$</th>
+                            <th class="px-3 py-3 text-right text-emerald-700">$I_2$</th>
+                            <th class="px-3 py-3 text-right text-purple-700">$I_3$</th>
+                            <th class="px-3 py-3 text-right">Error $I_1$</th>
+                            <th class="px-3 py-3 text-right">Error $I_2$</th>
+                            <th class="px-3 py-3 text-right">Error $I_3$</th>
+                            <th class="px-3 py-3 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logTableBody" class="divide-y divide-slate-200 font-mono bg-white">
+                        <tr id="emptyLogRow">
+                            <td colspan="11" class="px-4 py-8 text-center text-slate-400 font-sans italic">
+                                Belum ada data percobaan yang dicatat. Klik tombol <b class="text-slate-600">"Catat Data"</b> untuk merekam hasil pengukuran saat ini.
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot id="logTableFooter" class="hidden bg-slate-100 border-t-2 border-sky-300 font-mono text-xs font-bold text-slate-900">
+                        <tr>
+                            <td colspan="4" class="px-3 py-2.5 text-right font-sans uppercase text-[11px] tracking-wider text-slate-600">Rata-Rata Magnitudo $|I|$:</td>
+                            <td class="px-3 py-2.5 text-right text-sky-700" id="avgI1">0.0000</td>
+                            <td class="px-3 py-2.5 text-right text-emerald-700" id="avgI2">0.0000</td>
+                            <td class="px-3 py-2.5 text-right text-purple-700" id="avgI3">0.0000</td>
+                            <td class="px-3 py-2.5 text-right text-amber-700" id="avgErr1">0.00%</td>
+                            <td class="px-3 py-2.5 text-right text-amber-700" id="avgErr2">0.00%</td>
+                            <td class="px-3 py-2.5 text-right text-amber-700" id="avgErr3">0.00%</td>
+                            <td></td>
+                        </tr>
+                        <tr class="bg-slate-50 text-slate-600 border-t border-slate-200">
+                            <td colspan="4" class="px-3 py-2 text-right font-sans uppercase text-[11px] tracking-wider text-slate-500">Standar Deviasi ($\sigma$):</td>
+                            <td class="px-3 py-2 text-right" id="stdI1">0.0000</td>
+                            <td class="px-3 py-2 text-right" id="stdI2">0.0000</td>
+                            <td class="px-3 py-2 text-right" id="stdI3">0.0000</td>
+                            <td colspan="4" class="px-3 py-2 text-left font-sans font-normal text-[11px] text-slate-500">
+                                *Menunjukkan tingkat sebaran variasi data pengukuran acak
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
 
-    // ======================= FUNGSI BANTU =======================
-    function formatNumber(n, digits = 3) {
-      return Number(n).toFixed(digits);
-    }
+    </main>
 
-    function clamp(n, min, max) {
-      return Math.min(max, Math.max(min, n));
-    }
+    <!-- JavaScript Logic Lengkap -->
+    <script>
+        // ==========================================
+        // KELAS BILANGAN KOMPLEKS (UNTUK ANALISIS AC)
+        // ==========================================
+        class Complex {
+            constructor(re = 0, im = 0) {
+                this.re = re;
+                this.im = im;
+            }
+            static fromPolar(mag, deg) {
+                const rad = (deg * Math.PI) / 180;
+                return new Complex(mag * Math.cos(rad), mag * Math.sin(rad));
+            }
+            static add(a, b) { return new Complex(a.re + b.re, a.im + b.im); }
+            static sub(a, b) { return new Complex(a.re - b.re, a.im - b.im); }
+            static mul(a, b) {
+                return new Complex(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
+            }
+            static div(a, b) {
+                const denom = b.re * b.re + b.im * b.im;
+                if (denom < 1e-12) return new Complex(0, 0);
+                return new Complex(
+                    (a.re * b.re + a.im * b.im) / denom,
+                    (a.im * b.re - a.re * b.im) / denom
+                );
+            }
+            conj() { return new Complex(this.re, -this.im); }
+            mag() { return Math.hypot(this.re, this.im); }
+            angleDeg() {
+                if (this.mag() < 1e-9) return 0;
+                return (Math.atan2(this.im, this.re) * 180) / Math.PI;
+            }
+            toRectString(dec = 2) {
+                const sign = this.im >= 0 ? '+' : '-';
+                return `${this.re.toFixed(dec)} ${sign} j${Math.abs(this.im).toFixed(dec)}`;
+            }
+            toPolarString(decMag = 3, decAng = 1) {
+                return `${this.mag().toFixed(decMag)} ∠ ${this.angleDeg().toFixed(decAng)}°`;
+            }
+        }
 
-    // Hitung determinan & arus ideal via Aturan Cramer
-    function computeIdeal() {
-      const { V1, V2, R1, R2, R3, S1, S2 } = state;
-      // Jika saklar mati, sumber tegangan dianggap 0
-      const v1 = S1 ? Number(V1) : 0;
-      const v2 = S2 ? Number(V2) : 0;
+        // ==========================================
+        // STATE GLOBAL SIMULATOR
+        // ==========================================
+        let supplyType = 'DC'; // 'DC' | 'AC'
+        let acFrequency = 50;  // Hz
+        let simMode = 'ideal'; // 'ideal' | 'real'
+        let errorTolerance = 0.05;
+        let isS1On = true;
+        let isS2On = true;
+        let activeBranchTab = 1; // 1: Kiri, 2: Kanan, 3: Tengah
+        let experimentLogs = [];
+        let currentState = {};
+        let selectedProbe = null;
 
-      const a11 = Number(R1) + Number(R3);
-      const a12 = Number(R3);
-      const a21 = Number(R3);
-      const a22 = Number(R2) + Number(R3);
+        let branches = {
+            1: {
+                voltages: [{ val: 12, phase: 0, dir: 1 }],
+                resistors: [4],
+                inductors: [],
+                capacitors: []
+            },
+            2: {
+                voltages: [{ val: 6, phase: 0, dir: 1 }],
+                resistors: [2],
+                inductors: [],
+                capacitors: []
+            },
+            3: {
+                voltages: [],
+                resistors: [6],
+                inductors: [],
+                capacitors: []
+            }
+        };
 
-      const detA = a11 * a22 - a12 * a21;
-      let I1 = 0, I2 = 0, I3 = 0;
+        // ==========================================
+        // SWITCH MODE DC / AC & PRESET SKENARIO
+        // ==========================================
+        function setSupplyType(type) {
+            supplyType = type;
+            const btnDC = document.getElementById('btnSupplyDC');
+            const btnAC = document.getElementById('btnSupplyAC');
+            const acPanel = document.getElementById('acFrequencyPanel');
+            const supplyBadge = document.getElementById('supplyBadge');
+            const presetLabel = document.getElementById('presetTypeLabel');
 
-      if (Math.abs(detA) > 1e-12) {
-        const det1 = v1 * a22 - a12 * v2;
-        const det2 = a11 * v2 - v1 * a21;
-        I1 = det1 / detA;
-        I2 = det2 / detA;
-        I3 = I1 + I2;
-      } else {
-        // matriks singular — arus tidak terdefinisi, set 0
-        I1 = I2 = I3 = 0;
-      }
+            if (type === 'DC') {
+                btnDC.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 bg-white text-sky-700 shadow-sm border border-slate-200 cursor-pointer";
+                btnAC.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900 cursor-pointer";
+                acPanel.classList.add('hidden');
+                supplyBadge.innerText = 'DC Searah';
+                supplyBadge.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200';
+                presetLabel.innerText = 'DC';
+                presetLabel.className = 'text-sky-600';
+                applyScenario(1);
+            } else {
+                btnAC.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 bg-white text-indigo-700 shadow-sm border border-slate-200 cursor-pointer";
+                btnDC.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900 cursor-pointer";
+                acPanel.classList.remove('hidden');
+                supplyBadge.innerText = 'AC Bolak-Balik';
+                supplyBadge.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200';
+                presetLabel.innerText = 'AC';
+                presetLabel.className = 'text-indigo-600';
+                applyScenario(1);
+            }
 
-      // VA = I3 * R3 (tegangan node A terhadap ground)
+            renderScenarioButtons();
+        }
+
+        function updateAcFrequency(rawVal) {
+            let f = parseFloat(rawVal);
+            if (isNaN(f) || f < 1) f = 1;
+            if (f > 5000) f = 5000;
+            acFrequency = f;
+
+            const slider = document.getElementById('freqSlider');
+            const num = document.getElementById('freqNum');
+            if (slider) slider.value = Math.min(500, f);
+            if (num && document.activeElement !== num) num.value = f;
+
+            const omega = 2 * Math.PI * f;
+            const omegaEl = document.getElementById('omegaDisplay');
+            if (omegaEl) {
+                omegaEl.innerHTML = `$\\omega = ${omega.toFixed(2)}\\text{ rad/s}$`;
+                if (window.MathJax && window.MathJax.typesetPromise) {
+                    MathJax.typesetPromise([omegaEl]).catch(() => {});
+                }
+            }
+
+            calculateCircuit();
+        }
+
+        function renderScenarioButtons() {
+            const container = document.getElementById('scenarioButtonsContainer');
+            if (!container) return;
+
+            if (supplyType === 'DC') {
+                container.innerHTML = `
+                    <button onclick="applyScenario(1)" class="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-xl text-xs font-bold transition cursor-pointer">1. Standar (Arus I2 Balik)</button>
+                    <button onclick="applyScenario(2)" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold transition cursor-pointer">2. Suplai Ganda Seimbang</button>
+                    <button onclick="applyScenario(3)" class="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 rounded-xl text-xs font-bold transition cursor-pointer">3. Beban Seri Bertingkat</button>
+                    <button onclick="applyScenario(4)" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition cursor-pointer">4. Polaritas Terbalik</button>
+                `;
+            } else {
+                container.innerHTML = `
+                    <button onclick="applyScenario(1)" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-xl text-xs font-bold transition cursor-pointer">1. RLC Dasar (50 Hz)</button>
+                    <button onclick="applyScenario(2)" class="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-xl text-xs font-bold transition cursor-pointer">2. Beda Fasa 30°</button>
+                    <button onclick="applyScenario(3)" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold transition cursor-pointer">3. Resonansi Cabang Tengah</button>
+                    <button onclick="applyScenario(4)" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition cursor-pointer">4. Kompensasi Kapasitor</button>
+                `;
+            }
+        }
+
+        function applyScenario(num) {
+            isS1On = true;
+            isS2On = true;
+            updateSwitchUI();
+
+            if (supplyType === 'DC') {
+                if (num === 1) {
+                    branches = {
+                        1: { voltages: [{ val: 12, phase: 0, dir: 1 }], resistors: [4], inductors: [], capacitors: [] },
+                        2: { voltages: [{ val: 6, phase: 0, dir: 1 }], resistors: [2], inductors: [], capacitors: [] },
+                        3: { voltages: [], resistors: [6], inductors: [], capacitors: [] }
+                    };
+                } else if (num === 2) {
+                    branches = {
+                        1: { voltages: [{ val: 18, phase: 0, dir: 1 }], resistors: [6], inductors: [], capacitors: [] },
+                        2: { voltages: [{ val: 18, phase: 0, dir: 1 }], resistors: [6], inductors: [], capacitors: [] },
+                        3: { voltages: [], resistors: [3], inductors: [], capacitors: [] }
+                    };
+                } else if (num === 3) {
+                    branches = {
+                        1: { voltages: [{ val: 15, phase: 0, dir: 1 }, { val: 5, phase: 0, dir: 1 }], resistors: [3, 2], inductors: [], capacitors: [] },
+                        2: { voltages: [{ val: 10, phase: 0, dir: 1 }], resistors: [4, 1], inductors: [], capacitors: [] },
+                        3: { voltages: [{ val: 2, phase: 0, dir: 1 }], resistors: [5], inductors: [], capacitors: [] }
+                    };
+                } else if (num === 4) {
+                    branches = {
+                        1: { voltages: [{ val: 16, phase: 0, dir: 1 }], resistors: [4], inductors: [], capacitors: [] },
+                        2: { voltages: [{ val: 8, phase: 0, dir: -1 }], resistors: [4], inductors: [], capacitors: [] },
+                        3: { voltages: [], resistors: [8], inductors: [], capacitors: [] }
+                    };
+                }
+            } else {
+                acFrequency = 50;
+                const fSlider = document.getElementById('freqSlider');
+                const fNum = document.getElementById('freqNum');
+                if (fSlider) fSlider.value = 50;
+                if (fNum) fNum.value = 50;
+
+                if (num === 1) {
+                    branches = {
+                        1: { voltages: [{ val: 12, phase: 0, dir: 1 }], resistors: [4], inductors: [15], capacitors: [] },
+                        2: { voltages: [{ val: 8, phase: 0, dir: 1 }], resistors: [3], inductors: [], capacitors: [500] },
+                        3: { voltages: [], resistors: [6], inductors: [], capacitors: [] }
+                    };
+                } else if (num === 2) {
+                    branches = {
+                        1: { voltages: [{ val: 20, phase: 0, dir: 1 }], resistors: [5], inductors: [20], capacitors: [] },
+                        2: { voltages: [{ val: 20, phase: -30, dir: 1 }], resistors: [5], inductors: [20], capacitors: [] },
+                        3: { voltages: [], resistors: [10], inductors: [], capacitors: [] }
+                    };
+                } else if (num === 3) {
+                    branches = {
+                        1: { voltages: [{ val: 15, phase: 0, dir: 1 }], resistors: [5], inductors: [], capacitors: [] },
+                        2: { voltages: [{ val: 10, phase: 0, dir: 1 }], resistors: [5], inductors: [], capacitors: [] },
+                        3: { voltages: [], resistors: [4], inductors: [100], capacitors: [101.3] }
+                    };
+                } else if (num === 4) {
+                    branches = {
+                        1: { voltages: [{ val: 24, phase: 0, dir: 1 }], resistors: [6], inductors: [25], capacitors: [] },
+                        2: { voltages: [], resistors: [2], inductors: [], capacitors: [400] },
+                        3: { voltages: [], resistors: [8], inductors: [10], capacitors: [] }
+                    };
+                }
+            }
+
+            selectedProbe = null;
+            renderBranchEditor();
+            calculateCircuit();
+        }
+
+        function resetValues() {
+            applyScenario(1);
+        }
+
+        // ==========================================
+        // MANAJEMEN TAB & EDITOR KOMPONEN CABANG
+        // ==========================================
+        function selectBranchTab(branchNum) {
+            activeBranchTab = branchNum;
+            [1, 2, 3].forEach(b => {
+                const tab = document.getElementById(`tabBranch${b}`);
+                if (!tab) return;
+                if (b === branchNum) {
+                    const colorClass = b === 1 ? 'text-sky-700' : (b === 2 ? 'text-emerald-700' : 'text-purple-700');
+                    tab.className = `py-1.5 px-2 rounded-lg text-xs font-extrabold bg-white ${colorClass} shadow-xs border border-slate-200 transition cursor-pointer`;
+                } else {
+                    tab.className = `py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer`;
+                }
+            });
+            renderBranchEditor();
+        }
+
+        function addVoltageComponent(branchNum) {
+            if (branches[branchNum].voltages.length >= 3) {
+                alert('Maksimal 3 sumber tegangan seri per cabang.');
+                return;
+            }
+            branches[branchNum].voltages.push({ val: 6, phase: 0, dir: 1 });
+            renderBranchEditor();
+            calculateCircuit();
+        }
+
+        function removeVoltageComponent(branchNum, idx) {
+            branches[branchNum].voltages.splice(idx, 1);
+            renderBranchEditor();
+            calculateCircuit();
+        }
+
+        function updateVoltageValue(branchNum, idx, rawVal) {
+            let val = parseFloat(rawVal);
+            if (isNaN(val) || val < 0) val = 0;
+            if (val > 240) val = 240;
+            branches[branchNum].voltages[idx].val = val;
+
+            const slider = document.getElementById(`vSlider_${branchNum}_${idx}`);
+            const numInput = document.getElementById(`vNum_${branchNum}_${idx}`);
+            if (slider) slider.value = Math.min(48, val);
+            if (numInput && document.activeElement !== numInput) numInput.value = val;
+
+            calculateCircuit();
+        }
+
+        function updateVoltagePhase(branchNum, idx, rawVal) {
+            let deg = parseFloat(rawVal);
+            if (isNaN(deg)) deg = 0;
+            if (deg < -180) deg = -180;
+            if (deg > 180) deg = 180;
+            branches[branchNum].voltages[idx].phase = deg;
+
+            const slider = document.getElementById(`pSlider_${branchNum}_${idx}`);
+            const numInput = document.getElementById(`pNum_${branchNum}_${idx}`);
+            if (slider) slider.value = deg;
+            if (numInput && document.activeElement !== numInput) numInput.value = deg;
+
+            calculateCircuit();
+        }
+
+        function toggleVoltagePolarity(branchNum, idx) {
+            branches[branchNum].voltages[idx].dir *= -1;
+            renderBranchEditor();
+            calculateCircuit();
+        }
+
+        function addResistorComponent(branchNum) {
+            if (branches[branchNum].resistors.length >= 4) {
+                alert('Maksimal 4 resistor seri per cabang.');
+                return;
+            }
+            branches[branchNum].resistors.push(5);
+            renderBranchEditor();
+            calculateCircuit();
+        }
+
+        function removeResistorComponent(branchNum, idx) {
+            const b = branches[branchNum];
+            const totalPassive = b.resistors.length + (supplyType === 'AC' ? b.inductors.length + b.capacitors.length : 0);
+            if (totalPassive <= 1) {
+                alert('Setiap cabang minimal harus memiliki 1 komponen beban (R, L, atau C) agar tidak hubung singkat!');
+                return;
+            }
+            b.resistors.splice(idx, 1);
+            renderBranchEditor();
+            calculateCircuit();
+        }
+
+        function updateResistorValue(branchNum, idx, rawVal) {
+            let val = parseFloat(rawVal);
+            if (isNaN(val) || val < 0.1) val = 0.1;
+            if (val > 1000) val = 1000;
+            branches[branchNum].resistors[idx] = val;
+
+            const slider = document.getElementById(`rSlider_${branchNum}_${idx}`);
+            const numInput = document.getElementById(`rNum_${branchNum}_${idx}`);
+            if (slider) slider.value = Math.min(50, val);
+            if (numInput && document.activeElement !== numInput) numInput.value = val;
+
+            calculateCircuit();
+        }
+
+        function addInductorComponent(branchNum) {
+            if (branches[branchNum].inductors.length >= 3) {
+                alert('Maksimal 3 induktor seri per cabang.');
+                return;
+            }
+            branches[branchNum].inductors.push(20);
+            renderBranchEditor();
+            calculateCircuit();
+        }
+
+        function removeInductorComponent(branchNum, idx) {
+            const b = branches[branchNum];
+            if (b.resistors.length + b.inductors.length + b.capacitors.length <= 1) {
+                alert('Minimal harus ada 1 komponen beban pada cabang.');
+                return;
+            }
+            b.inductors.splice(idx, 1);
+            renderBranchEditor();
+            calculateCircuit();
+        }
+
+        function updateInductorValue(branchNum, idx, rawVal) {
+            let val = parseFloat(rawVal);
+            if (isNaN(val) || val < 0.1) val = 0.1;
+            if (val > 5000) val = 5000;
+            branches[branchNum].inductors[idx] = val;
+
+            const slider = document.getElementById(`lSlider_${branchNum}_${idx}`);
+            const numInput = document.getElementById(`lNum_${branchNum}_${idx}`);
+            if (slider) slider.value = Math.min(100, val);
+            if (numInput && document.activeElement !== numInput) numInput.value = val;
+
+            calculateCircuit();
+        }
+
+        function addCapacitorComponent(branchNum) {
+            if (branches[branchNum].capacitors.length >= 3) {
+                alert('Maksimal 3 kapasitor seri per cabang.');
+                return;
+            }
+            branches[branchNum].capacitors.push(300);
+            renderBranchEditor();
+            calculateCircuit();
+        }
+
+        function removeCapacitorComponent(branchNum, idx) {
+            const b = branches[branchNum];
+            if (b.resistors.length + b.inductors.length + b.capacitors.length <= 1) {
+                alert('Minimal harus ada 1 komponen beban pada cabang.');
+                return;
+            }
+            b.capacitors.splice(idx, 1);
+            renderBranchEditor();
+            calculateCircuit();
+        }
+
+        function updateCapacitorValue(branchNum, idx, rawVal) {
+            let val = parseFloat(rawVal);
+            if (isNaN(val) || val < 1) val = 1;
+            if (val > 50000) val = 50000;
+            branches[branchNum].capacitors[idx] = val;
+
+            const slider = document.getElementById(`cSlider_${branchNum}_${idx}`);
+            const numInput = document.getElementById(`cNum_${branchNum}_${idx}`);
+            if (slider) slider.value = Math.min(2000, val);
+            if (numInput && document.activeElement !== numInput) numInput.value = val;
+
+            calculateCircuit();
+        }
+
+        function renderBranchEditor() {
+            const container = document.getElementById('branchComponentEditor');
+            if (!container) return;
+
+            const bNum = activeBranchTab;
+            const bData = branches[bNum];
+            const branchNames = {
+                1: 'Cabang 1 (Kiri)',
+                2: 'Cabang 2 (Kanan)',
+                3: 'Cabang 3 (Tengah)'
+            };
+
+            let html = `
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                    <span class="text-xs font-extrabold text-slate-800">${branchNames[bNum]}</span>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button onclick="addVoltageComponent(${bNum})" class="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                            + Sumber V
+                        </button>
+                        <button onclick="addResistorComponent(${bNum})" class="px-2.5 py-1 bg-sky-100 hover:bg-sky-200 text-sky-800 border border-sky-300 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                            + Resistor R
+                        </button>
+                        ${supplyType === 'AC' ? `
+                        <button onclick="addInductorComponent(${bNum})" class="px-2.5 py-1 bg-indigo-100 hover:bg-indigo-200 text-indigo-800 border border-indigo-300 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                            + Induktor L
+                        </button>
+                        <button onclick="addCapacitorComponent(${bNum})" class="px-2.5 py-1 bg-teal-100 hover:bg-teal-200 text-teal-800 border border-teal-300 rounded-lg text-[11px] font-bold transition cursor-pointer">
+                            + Kapasitor C
+                        </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+
+            html += `<div class="space-y-2"><div class="text-[11px] font-bold text-amber-800 uppercase tracking-wider">Sumber Tegangan (${bData.voltages.length})</div>`;
+            if (bData.voltages.length === 0) {
+                html += `<p class="text-[11px] text-slate-400 italic">Tidak ada sumber tegangan pada cabang ini.</p>`;
+            } else {
+                bData.voltages.forEach((vObj, idx) => {
+                    const polLabel = vObj.dir === 1 ? '+ Atas (Searah)' : '- Atas (Terbalik)';
+                    const polClass = vObj.dir === 1 ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-rose-100 text-rose-800 border-rose-300';
+                    html += `
+                        <div class="bg-white p-2.5 rounded-xl border border-slate-200 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-bold text-slate-700 font-mono">V<sub>${bNum}${idx + 1}</sub></span>
+                                <div class="flex items-center gap-1.5">
+                                    <button onclick="toggleVoltagePolarity(${bNum}, ${idx})" class="px-2 py-0.5 rounded text-[10px] font-bold border ${polClass} cursor-pointer">
+                                        ${polLabel}
+                                    </button>
+                                    <button onclick="removeVoltageComponent(${bNum}, ${idx})" class="text-rose-500 hover:text-rose-700 px-1.5 py-0.5 text-xs cursor-pointer" title="Hapus Sumber">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="range" id="vSlider_${bNum}_${idx}" min="0" max="48" step="0.5" value="${Math.min(48, vObj.val)}" class="flex-1" oninput="updateVoltageValue(${bNum}, ${idx}, this.value)">
+                                <input type="number" id="vNum_${bNum}_${idx}" min="0" max="240" step="0.5" value="${vObj.val}" class="w-16 px-2 py-1 text-right font-mono font-bold text-xs border border-slate-300 rounded-lg" oninput="updateVoltageValue(${bNum}, ${idx}, this.value)">
+                                <span class="text-xs font-bold text-slate-600 w-5">V</span>
+                            </div>
+                            ${supplyType === 'AC' ? `
+                            <div class="flex items-center gap-2 pt-1 border-t border-slate-100">
+                                <span class="text-[11px] font-semibold text-indigo-700 w-10">Fasa:</span>
+                                <input type="range" id="pSlider_${bNum}_${idx}" min="-180" max="180" step="5" value="${vObj.phase}" class="flex-1" oninput="updateVoltagePhase(${bNum}, ${idx}, this.value)">
+                                <input type="number" id="pNum_${bNum}_${idx}" min="-180" max="180" step="1" value="${vObj.phase}" class="w-16 px-2 py-1 text-right font-mono font-bold text-xs border border-indigo-200 rounded-lg" oninput="updateVoltagePhase(${bNum}, ${idx}, this.value)">
+                                <span class="text-xs font-bold text-indigo-700 w-5">°</span>
+                            </div>
+                            ` : ''}
+                        </div>
+                    `;
+                });
+            }
+            html += `</div>`;
+
+            html += `<div class="space-y-2"><div class="text-[11px] font-bold text-sky-800 uppercase tracking-wider">Resistor Seri (${bData.resistors.length})</div>`;
+            if (bData.resistors.length === 0) {
+                html += `<p class="text-[11px] text-slate-400 italic">Tidak ada resistor murni pada cabang ini.</p>`;
+            } else {
+                bData.resistors.forEach((rVal, idx) => {
+                    html += `
+                        <div class="bg-white p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-slate-700 font-mono">R<sub>${bNum}${idx + 1}</sub></span>
+                                <button onclick="removeResistorComponent(${bNum}, ${idx})" class="text-rose-500 hover:text-rose-700 px-1.5 py-0.5 text-xs cursor-pointer" title="Hapus Resistor">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="range" id="rSlider_${bNum}_${idx}" min="0.5" max="50" step="0.5" value="${Math.min(50, rVal)}" class="flex-1" oninput="updateResistorValue(${bNum}, ${idx}, this.value)">
+                                <input type="number" id="rNum_${bNum}_${idx}" min="0.1" max="1000" step="0.5" value="${rVal}" class="w-16 px-2 py-1 text-right font-mono font-bold text-xs border border-slate-300 rounded-lg" oninput="updateResistorValue(${bNum}, ${idx}, this.value)">
+                                <span class="text-xs font-bold text-slate-600 w-5">Ω</span>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            html += `</div>`;
+
+            if (supplyType === 'AC') {
+                const omega = 2 * Math.PI * acFrequency;
+
+                html += `<div class="space-y-2"><div class="text-[11px] font-bold text-indigo-800 uppercase tracking-wider">Induktor Seri (${bData.inductors.length})</div>`;
+                if (bData.inductors.length === 0) {
+                    html += `<p class="text-[11px] text-slate-400 italic">Tidak ada induktor (klik "+ Induktor L" di atas).</p>`;
+                } else {
+                    bData.inductors.forEach((lVal, idx) => {
+                        const xl = omega * (lVal / 1000);
+                        html += `
+                            <div class="bg-white p-2.5 rounded-xl border border-indigo-200 space-y-1.5">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-indigo-900 font-mono">L<sub>${bNum}${idx + 1}</sub> <span class="text-[10px] font-normal text-slate-500">(X<sub>L</sub> = ${xl.toFixed(2)} Ω)</span></span>
+                                    <button onclick="removeInductorComponent(${bNum}, ${idx})" class="text-rose-500 hover:text-rose-700 px-1.5 py-0.5 text-xs cursor-pointer">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <input type="range" id="lSlider_${bNum}_${idx}" min="1" max="100" step="1" value="${Math.min(100, lVal)}" class="flex-1" oninput="updateInductorValue(${bNum}, ${idx}, this.value)">
+                                    <input type="number" id="lNum_${bNum}_${idx}" min="0.1" max="5000" step="1" value="${lVal}" class="w-16 px-2 py-1 text-right font-mono font-bold text-xs border border-indigo-200 rounded-lg" oninput="updateInductorValue(${bNum}, ${idx}, this.value)">
+                                    <span class="text-xs font-bold text-indigo-700 w-6">mH</span>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+                html += `</div>`;
+
+                html += `<div class="space-y-2"><div class="text-[11px] font-bold text-teal-800 uppercase tracking-wider">Kapasitor Seri (${bData.capacitors.length})</div>`;
+                if (bData.capacitors.length === 0) {
+                    html += `<p class="text-[11px] text-slate-400 italic">Tidak ada kapasitor (klik "+ Kapasitor C" di atas).</p>`;
+                } else {
+                    bData.capacitors.forEach((cVal, idx) => {
+                        const xc = 1 / (omega * (cVal / 1e6));
+                        html += `
+                            <div class="bg-white p-2.5 rounded-xl border border-teal-200 space-y-1.5">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-teal-900 font-mono">C<sub>${bNum}${idx + 1}</sub> <span class="text-[10px] font-normal text-slate-500">(X<sub>C</sub> = ${xc.toFixed(2)} Ω)</span></span>
+                                    <button onclick="removeCapacitorComponent(${bNum}, ${idx})" class="text-rose-500 hover:text-rose-700 px-1.5 py-0.5 text-xs cursor-pointer">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <input type="range" id="cSlider_${bNum}_${idx}" min="10" max="2000" step="10" value="${Math.min(2000, cVal)}" class="flex-1" oninput="updateCapacitorValue(${bNum}, ${idx}, this.value)">
+                                    <input type="number" id="cNum_${bNum}_${idx}" min="1" max="50000" step="5" value="${cVal}" class="w-16 px-2 py-1 text-right font-mono font-bold text-xs border border-teal-200 rounded-lg" oninput="updateCapacitorValue(${bNum}, ${idx}, this.value)">
+                                    <span class="text-xs font-bold text-teal-700 w-6">µF</span>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+                html += `</div>`;
+            }
+
+            container.innerHTML = html;
+        }
+
+        // ==========================================
+        // MODE SIMULASI IDEAL VS NYATA & SAKLAR
+        // ==========================================
+        function setSimulationMode(mode) {
+            simMode = mode;
+            const btnIdeal = document.getElementById('btnModeIdeal');
+            const btnReal = document.getElementById('btnModeReal');
+            const realPanel = document.getElementById('realModePanel');
+            const modeInd = document.getElementById('modeIndicator');
+            const headerBadge = document.getElementById('circuitHeaderBadge');
+
+            if (mode === 'ideal') {
+                btnIdeal.className = "py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 bg-sky-600 text-white border-sky-600 shadow-sm cursor-pointer";
+                btnReal.className = "py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 bg-white text-slate-700 border-slate-300 hover:bg-slate-100 cursor-pointer";
+                realPanel.classList.add('hidden');
+                modeInd.innerText = 'Teoritis (0%)';
+                modeInd.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200';
+                headerBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Mode Ideal (0% Ralat)`;
+                headerBadge.className = "text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full flex items-center gap-1.5 font-bold";
+            } else {
+                btnReal.className = "py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 bg-amber-500 text-white border-amber-500 shadow-sm cursor-pointer";
+                btnIdeal.className = "py-2 px-3 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 bg-white text-slate-700 border-slate-300 hover:bg-slate-100 cursor-pointer";
+                realPanel.classList.remove('hidden');
+                const pct = Math.round(errorTolerance * 100);
+                modeInd.innerText = `Nyata (±${pct}%)`;
+                modeInd.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200';
+                headerBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span> Mode Nyata (Ralat ±${pct}%)`;
+                headerBadge.className = "text-xs text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full flex items-center gap-1.5 font-bold";
+            }
+
+            calculateCircuit();
+        }
+
+        function setTolerance(tol) {
+            errorTolerance = tol;
+            const pct = Math.round(tol * 100);
+            document.getElementById('toleranceText').innerText = `± ${pct}%`;
+            document.getElementById('modeIndicator').innerText = `Nyata (±${pct}%)`;
+            document.getElementById('circuitHeaderBadge').innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span> Mode Nyata (Ralat ±${pct}%)`;
+
+            document.querySelectorAll('.tol-btn').forEach(btn => {
+                btn.className = "tol-btn py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-amber-50 transition cursor-pointer";
+            });
+            const activeBtn = document.getElementById(`tolBtn${pct}`);
+            if (activeBtn) {
+                activeBtn.className = "tol-btn py-1.5 rounded-lg text-xs font-bold border border-amber-500 bg-amber-500 text-white shadow-sm transition cursor-pointer";
+            }
+
+            calculateCircuit();
+        }
+
+        function runMeasurement() {
+            calculateCircuit();
+        }
+
+        function applyRandomError(idealValue, isSwitchActive) {
+            if (simMode === 'ideal' || !isSwitchActive || Math.abs(idealValue) < 1e-9) {
+                return idealValue;
+            }
+            const factor = 1 + ((Math.random() * 2 - 1) * errorTolerance);
+            return idealValue * factor;
+        }
+
+        function toggleSwitch(num) {
+            if (num === 1) isS1On = !isS1On;
+            if (num === 2) isS2On = !isS2On;
+            updateSwitchUI();
+            calculateCircuit();
+        }
+
+        function updateSwitchUI() {
+            const btn1 = document.getElementById('s1Btn');
+            const blade1 = document.getElementById('switchBlade1');
+            if (btn1 && blade1) {
+                if (isS1On) {
+                    btn1.className = "w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs transition cursor-pointer";
+                    btn1.innerHTML = '<i class="fa-solid fa-power-off"></i> S1: ON';
+                    blade1.setAttribute('x2', '16'); blade1.setAttribute('y2', '0'); blade1.setAttribute('stroke', '#d97706');
+                } else {
+                    btn1.className = "w-full py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-lg shadow-xs transition cursor-pointer";
+                    btn1.innerHTML = '<i class="fa-solid fa-power-off"></i> S1: OFF';
+                    blade1.setAttribute('x2', '8'); blade1.setAttribute('y2', '-18'); blade1.setAttribute('stroke', '#dc2626');
+                }
+            }
+
+            const btn2 = document.getElementById('s2Btn');
+            const blade2 = document.getElementById('switchBlade2');
+            if (btn2 && blade2) {
+                if (isS2On) {
+                    btn2.className = "w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs transition cursor-pointer";
+                    btn2.innerHTML = '<i class="fa-solid fa-power-off"></i> S2: ON';
+                    blade2.setAttribute('x2', '16'); blade2.setAttribute('y2', '0'); blade2.setAttribute('stroke', '#d97706');
+                } else {
+                    btn2.className = "w-full py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-lg shadow-xs transition cursor-pointer";
+                    btn2.innerHTML = '<i class="fa-solid fa-power-off"></i> S2: OFF';
+                    blade2.setAttribute('x2', '8'); blade2.setAttribute('y2', '-18'); blade2.setAttribute('stroke', '#dc2626');
+                }
+            }
+        }
+
+        // ==========================================
+        // KALKULASI UTAMA RANGKAIAN (DC & AC FASOR KOMPLEKS)
+        // ==========================================
+        function getBranchEquivalent(bNum) {
+            const b = branches[bNum];
+            const omega = 2 * Math.PI * acFrequency;
+
+            const R_eq = b.resistors.reduce((acc, r) => acc + r, 0);
+            const rDesc = b.resistors.length > 0 ? b.resistors.join(' + ') : '0';
+
+            if (supplyType === 'DC') {
+                let V_eq = 0;
+                const vTerms = [];
+                b.voltages.forEach(v => {
+                    const signedV = v.val * v.dir;
+                    V_eq += signedV;
+                    vTerms.push(signedV >= 0 ? `${v.val}` : `(-${v.val})`);
+                });
+                const vDesc = vTerms.length > 0 ? vTerms.join(' + ') : '0';
+                return { V_eq, R_eq, vDesc, rDesc };
+            } else {
+                let V_c = new Complex(0, 0);
+                b.voltages.forEach(v => {
+                    const effPhase = v.dir === 1 ? v.phase : v.phase + 180;
+                    V_c = Complex.add(V_c, Complex.fromPolar(v.val, effPhase));
+                });
+
+                let XL = 0;
+                b.inductors.forEach(l_mH => { XL += omega * (l_mH / 1000); });
+
+                let XC = 0;
+                b.capacitors.forEach(c_uF => { XC += 1 / (omega * (c_uF / 1e6)); });
+
+                const X_net = XL - XC;
+                const Z_c = new Complex(R_eq, X_net);
+                return {
+                    V_eq: V_c.mag(),
+                    R_eq,
+                    V_c,
+                    Z_c,
+                    XL,
+                    XC
+                };
+            }
+        }
+
+        function calculateCircuit() {
+            const eq1 = getBranchEquivalent(1);
+            const eq2 = getBranchEquivalent(2);
+            const eq3 = getBranchEquivalent(3);
+            const pctTol = Math.round(errorTolerance * 100);
+            const modeLabel = simMode === 'ideal' ? 'Ideal (0%)' : `Nyata (±${pctTol}%)`;
+
+            if (supplyType === 'DC') {
+                const a1 = eq1.R_eq + eq3.R_eq;
+                const b1 = eq3.R_eq;
+                const c1 = eq1.V_eq - eq3.V_eq;
+
+                const a2 = eq3.R_eq;
+                const b2 = eq2.R_eq + eq3.R_eq;
+                const c2 = eq2.V_eq - eq3.V_eq;
+
+                const D = a1 * b2 - b1 * a2;
+                const D1 = c1 * b2 - b1 * c2;
+                const D2 = a1 * c2 - c1 * a2;
+
+                let I1_id = 0, I2_id = 0, I3_id = 0;
+                if (isS1On && isS2On) {
+                    I1_id = D1 / D;
+                    I2_id = D2 / D;
+                    I3_id = I1_id + I2_id;
+                } else if (isS1On && !isS2On) {
+                    I1_id = c1 / a1;
+                    I2_id = 0;
+                    I3_id = I1_id;
+                } else if (!isS1On && isS2On) {
+                    I1_id = 0;
+                    I2_id = c2 / b2;
+                    I3_id = I2_id;
+                }
+
+                const I1_disp = applyRandomError(I1_id, isS1On);
+                const I2_disp = applyRandomError(I2_id, isS2On);
+                const I3_disp = applyRandomError(I3_id, isS1On || isS2On);
+
+                const Va_id = eq3.V_eq + I3_id * eq3.R_eq;
+                const Va_disp = eq3.V_eq + I3_disp * eq3.R_eq;
+
+                const P_src_id = (isS1On ? eq1.V_eq * I1_id : 0) + (isS2On ? eq2.V_eq * I2_id : 0) - (eq3.V_eq * I3_id);
+                const P_res_id = (isS1On ? I1_id * I1_id * eq1.R_eq : 0) + (isS2On ? I2_id * I2_id * eq2.R_eq : 0) + (I3_id * I3_id * eq3.R_eq);
+
+                const P_src_disp = (isS1On ? eq1.V_eq * I1_disp : 0) + (isS2On ? eq2.V_eq * I2_disp : 0) - (eq3.V_eq * I3_disp);
+                const P_res_disp = (isS1On ? I1_disp * I1_disp * eq1.R_eq : 0) + (isS2On ? I2_disp * I2_disp * eq2.R_eq : 0) + (I3_disp * I3_disp * eq3.R_eq);
+
+                const err1 = Math.abs(I1_id) > 1e-6 ? (Math.abs(I1_disp - I1_id) / Math.abs(I1_id)) * 100 : 0;
+                const err2 = Math.abs(I2_id) > 1e-6 ? (Math.abs(I2_disp - I2_id) / Math.abs(I2_id)) * 100 : 0;
+                const err3 = Math.abs(I3_id) > 1e-6 ? (Math.abs(I3_disp - I3_id) / Math.abs(I3_id)) * 100 : 0;
+                const errP = Math.abs(P_src_id) > 1e-6 ? (Math.abs(P_res_disp - P_src_id) / Math.abs(P_src_id)) * 100 : 0;
+
+                currentState = {
+                    supplyType: 'DC', acFrequency: 0, modeLabel,
+                    s1Status: isS1On ? 'ON' : 'OFF', s2Status: isS2On ? 'ON' : 'OFF',
+                    eq1, eq2, eq3, a1, b1, c1, a2, b2, c2, D, D1, D2,
+                    I1_ideal: I1_id, I2_ideal: I2_id, I3_ideal: I3_id,
+                    I1_display: I1_disp, I2_display: I2_disp, I3_display: I3_disp,
+                    Va_ideal: Va_id, Va_display: Va_disp,
+                    P_source_ideal: P_src_id, P_res_ideal: P_res_id,
+                    P_source_disp: P_src_disp, P_res_disp: P_res_disp,
+                    err1, err2, err3, errP
+                };
+            } else {
+                const Z11 = Complex.add(eq1.Z_c, eq3.Z_c);
+                const Z12 = eq3.Z_c;
+                const V1_rhs = Complex.sub(eq1.V_c, eq3.V_c);
+
+                const Z21 = eq3.Z_c;
+                const Z22 = Complex.add(eq2.Z_c, eq3.Z_c);
+                const V2_rhs = Complex.sub(eq2.V_c, eq3.V_c);
+
+                let I1_c = new Complex(0, 0);
+                let I2_c = new Complex(0, 0);
+                let I3_c = new Complex(0, 0);
+
+                if (isS1On && isS2On) {
+                    const detZ = Complex.sub(Complex.mul(Z11, Z22), Complex.mul(Z12, Z21));
+                    const det1 = Complex.sub(Complex.mul(V1_rhs, Z22), Complex.mul(Z12, V2_rhs));
+                    const det2 = Complex.sub(Complex.mul(Z11, V2_rhs), Complex.mul(V1_rhs, Z21));
+                    I1_c = Complex.div(det1, detZ);
+                    I2_c = Complex.div(det2, detZ);
+                    I3_c = Complex.add(I1_c, I2_c);
+                } else if (isS1On && !isS2On) {
+                    I1_c = Complex.div(V1_rhs, Z11);
+                    I3_c = I1_c;
+                } else if (!isS1On && isS2On) {
+                    I2_c = Complex.div(V2_rhs, Z22);
+                    I3_c = I2_c;
+                }
+
+                const mag1_disp = applyRandomError(I1_c.mag(), isS1On);
+                const mag2_disp = applyRandomError(I2_c.mag(), isS2On);
+                const mag3_disp = applyRandomError(I3_c.mag(), isS1On || isS2On);
+
+                const I1_disp_c = Complex.fromPolar(mag1_disp, I1_c.angleDeg());
+                const I2_disp_c = Complex.fromPolar(mag2_disp, I2_c.angleDeg());
+                const I3_disp_c = Complex.fromPolar(mag3_disp, I3_c.angleDeg());
+
+                const Va_c = Complex.add(eq3.V_c, Complex.mul(I3_c, eq3.Z_c));
+
+                const S_src1 = isS1On ? Complex.mul(eq1.V_c, I1_c.conj()) : new Complex(0, 0);
+                const S_src2 = isS2On ? Complex.mul(eq2.V_c, I2_c.conj()) : new Complex(0, 0);
+                const S_src3 = Complex.mul(eq3.V_c, I3_c.conj());
+                const S_src_tot = Complex.sub(Complex.add(S_src1, S_src2), S_src3);
+
+                const P_res_id = (isS1On ? Math.pow(I1_c.mag(), 2) * eq1.R_eq : 0) +
+                                 (isS2On ? Math.pow(I2_c.mag(), 2) * eq2.R_eq : 0) +
+                                 (Math.pow(I3_c.mag(), 2) * eq3.R_eq);
+                const Q_res_id = (isS1On ? Math.pow(I1_c.mag(), 2) * eq1.Z_c.im : 0) +
+                                 (isS2On ? Math.pow(I2_c.mag(), 2) * eq2.Z_c.im : 0) +
+                                 (Math.pow(I3_c.mag(), 2) * eq3.Z_c.im);
+
+                const P_res_disp = (isS1On ? Math.pow(mag1_disp, 2) * eq1.R_eq : 0) +
+                                   (isS2On ? Math.pow(mag2_disp, 2) * eq2.R_eq : 0) +
+                                   (Math.pow(mag3_disp, 2) * eq3.R_eq);
+
+                const err1 = I1_c.mag() > 1e-6 ? (Math.abs(mag1_disp - I1_c.mag()) / I1_c.mag()) * 100 : 0;
+                const err2 = I2_c.mag() > 1e-6 ? (Math.abs(mag2_disp - I2_c.mag()) / I2_c.mag()) * 100 : 0;
+                const err3 = I3_c.mag() > 1e-6 ? (Math.abs(mag3_disp - I3_c.mag()) / I3_c.mag()) * 100 : 0;
+                const errP = Math.abs(S_src_tot.re) > 1e-6 ? (Math.abs(P_res_disp - S_src_tot.re) / Math.abs(S_src_tot.re)) * 100 : 0;
+
+                currentState = {
+                    supplyType: 'AC', acFrequency, modeLabel,
+                    s1Status: isS1On ? 'ON' : 'OFF', s2Status: isS2On ? 'ON' : 'OFF',
+                    eq1, eq2, eq3, Z11, Z12, Z21, Z22, V1_rhs, V2_rhs,
+                    I1_ideal: I1_c.mag(), I2_ideal: I2_c.mag(), I3_ideal: I3_c.mag(),
+                    I1_display: mag1_disp, I2_display: mag2_disp, I3_display: mag3_disp,
+                    I1_c, I2_c, I3_c, I1_disp_c, I2_disp_c, I3_disp_c, Va_c,
+                    P_src_id: S_src_tot.re, P_res_id, Q_res_id, P_res_disp,
+                    err1, err2, err3, errP
+                };
+            }
+
+            updateUIResults();
+            renderCircuitSVG();
+        }
+
+        // ==========================================
+        // UPDATE UI KARTU TELEMETRI, GRAFIK & TABEL
+        // ==========================================
+        function updateUIResults() {
+            const s = currentState;
+
+            if (s.supplyType === 'DC') {
+                document.getElementById('cardI1').innerText = `${s.I1_display.toFixed(3)} A`;
+                document.getElementById('cardI2').innerText = `${s.I2_display.toFixed(3)} A`;
+                document.getElementById('cardI3').innerText = `${s.I3_display.toFixed(3)} A`;
+                document.getElementById('valVa').innerText = `${s.Va_display.toFixed(2)} V`;
+                document.getElementById('valPowerSummary').innerHTML = `Daya Aktif: <span class="font-bold text-amber-700">${s.P_res_disp.toFixed(2)} W</span>`;
+
+                document.getElementById('dirI1').innerHTML = !isS1On
+                    ? `<i class="fa-solid fa-ban text-rose-500"></i> Saklar S1 Terbuka`
+                    : (s.I1_display >= 0
+                        ? `<i class="fa-solid fa-arrow-right text-sky-600"></i> Searah Asumsi (Ke Node A)`
+                        : `<i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Berlawanan Asumsi`);
+
+                document.getElementById('dirI2').innerHTML = !isS2On
+                    ? `<i class="fa-solid fa-ban text-rose-500"></i> Saklar S2 Terbuka`
+                    : (s.I2_display >= 0
+                        ? `<i class="fa-solid fa-arrow-left text-emerald-600"></i> Searah Asumsi (Ke Node A)`
+                        : `<i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Berlawanan Asumsi`);
+
+                document.getElementById('dirI3').innerHTML = s.I3_display >= 0
+                    ? `<i class="fa-solid fa-arrow-down text-purple-600"></i> Turun ke Ground ($I_1 + I_2$)`
+                    : `<i class="fa-solid fa-arrow-up text-amber-600"></i> Naik ke Node A`;
+
+                document.getElementById('calcI1').innerText = `${s.I1_ideal.toFixed(4)} A`;
+                document.getElementById('simI1').innerText = `${s.I1_display.toFixed(4)} A`;
+                document.getElementById('calcI2').innerText = `${s.I2_ideal.toFixed(4)} A`;
+                document.getElementById('simI2').innerText = `${s.I2_display.toFixed(4)} A`;
+                document.getElementById('calcI3').innerText = `${s.I3_ideal.toFixed(4)} A`;
+                document.getElementById('simI3').innerText = `${s.I3_display.toFixed(4)} A`;
+
+                document.getElementById('powerRowLabel').innerText = 'Neraca Daya DC (P_sumber vs P_resistor)';
+                document.getElementById('powerIdealText').innerText = `${s.P_source_ideal.toFixed(2)} W = ${s.P_res_ideal.toFixed(2)} W`;
+                document.getElementById('powerSimText').innerText = `${s.P_source_disp.toFixed(2)} W vs ${s.P_res_disp.toFixed(2)} W`;
+
+                let insight = `Pada kondisi saat ini, tegangan pada simpul atas (Node A) bernilai <b>${s.Va_display.toFixed(2)} V</b>. `;
+                if (isS1On && isS2On && s.I2_ideal < 0) {
+                    insight += `Karena <b>$V_{eq1}$ (${s.eq1.V_eq} V)</b> mendominasi dan menghasilkan $V_A > V_{eq2}$ (${s.eq2.V_eq} V), arus $I_2$ bernilai negatif (<b>${s.I2_display.toFixed(3)} A</b>), artinya arus aktual mengalir keluar dari Node A masuk ke kutub positif sumber cabang kanan (mengisi daya sumber kanan).`;
+                } else if (isS1On && isS2On && s.I1_ideal < 0) {
+                    insight += `Tegangan $V_A$ lebih tinggi dari $V_{eq1}$, sehingga arus $I_1$ berbalik arah (negatif) masuk ke cabang kiri.`;
+                } else {
+                    insight += `Hukum Arus Kirchhoff terpenuhi pada Node A dengan $I_1 + I_2 = I_3$ (${s.I1_display.toFixed(3)} + ${s.I2_display.toFixed(3)} = ${s.I3_display.toFixed(3)} A).`;
+                }
+                document.getElementById('physicalInsightText').innerHTML = insight;
+            } else {
+                document.getElementById('cardI1').innerText = `${s.I1_disp_c.toPolarString(3, 1)} A`;
+                document.getElementById('cardI2').innerText = `${s.I2_disp_c.toPolarString(3, 1)} A`;
+                document.getElementById('cardI3').innerText = `${s.I3_disp_c.toPolarString(3, 1)} A`;
+                document.getElementById('valVa').innerText = `${s.Va_c.toPolarString(2, 1)} V`;
+                document.getElementById('valPowerSummary').innerHTML = `P: <span class="font-bold text-amber-700">${s.P_res_disp.toFixed(2)} W</span> | Q: <span class="font-bold text-indigo-700">${s.Q_res_id.toFixed(2)} VAR</span>`;
+
+                document.getElementById('dirI1').innerHTML = `<i class="fa-solid fa-wave-square text-sky-600"></i> Rect: ${s.I1_disp_c.toRectString(2)} A`;
+                document.getElementById('dirI2').innerHTML = `<i class="fa-solid fa-wave-square text-emerald-600"></i> Rect: ${s.I2_disp_c.toRectString(2)} A`;
+                document.getElementById('dirI3').innerHTML = `<i class="fa-solid fa-wave-square text-purple-600"></i> Rect: ${s.I3_disp_c.toRectString(2)} A`;
+
+                document.getElementById('calcI1').innerText = `${s.I1_c.toPolarString(3, 1)} A`;
+                document.getElementById('simI1').innerText = `${s.I1_disp_c.toPolarString(3, 1)} A`;
+                document.getElementById('calcI2').innerText = `${s.I2_c.toPolarString(3, 1)} A`;
+                document.getElementById('simI2').innerText = `${s.I2_disp_c.toPolarString(3, 1)} A`;
+                document.getElementById('calcI3').innerText = `${s.I3_c.toPolarString(3, 1)} A`;
+                document.getElementById('simI3').innerText = `${s.I3_disp_c.toPolarString(3, 1)} A`;
+
+                document.getElementById('powerRowLabel').innerText = 'Neraca Daya Aktif AC (P_sumber vs P_beban)';
+                document.getElementById('powerIdealText').innerText = `${s.P_src_id.toFixed(2)} W = ${s.P_res_id.toFixed(2)} W`;
+                document.getElementById('powerSimText').innerText = `${s.P_src_id.toFixed(2)} W vs ${s.P_res_disp.toFixed(2)} W`;
+
+                const sifat = s.Q_res_id > 0.05 ? 'Induktif (Lagging)' : (s.Q_res_id < -0.05 ? 'Kapasitif (Leading)' : 'Resistif Murni (Resonansi)');
+                document.getElementById('physicalInsightText').innerHTML = `Pada frekuensi <b>${s.acFrequency} Hz</b>, rangkaian bersifat <b>${sifat}</b> dengan daya reaktif total $Q = ${s.Q_res_id.toFixed(2)}\\text{ VAR}$. Penjumlahan fasor vektor $I_1 + I_2 = I_3$ berlaku secara kompleks pada Node A.`;
+            }
+
+            document.getElementById('errI1').innerText = `${s.err1.toFixed(2)} %`;
+            document.getElementById('errI2').innerText = `${s.err2.toFixed(2)} %`;
+            document.getElementById('errI3').innerText = `${s.err3.toFixed(2)} %`;
+            document.getElementById('errPower').innerText = `${s.errP.toFixed(2)} %`;
+
+            document.getElementById('simColumnHeader').innerText = `Hasil Simulasi (${s.modeLabel})`;
+            const statusBadge = document.getElementById('statusBadge');
+            if (simMode === 'ideal') {
+                statusBadge.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> Mode Ideal: Terverifikasi (Error 0.00%)`;
+                statusBadge.className = "bg-emerald-50 text-emerald-800 text-xs font-bold px-3 py-1.5 rounded-full border border-emerald-200";
+            } else {
+                const maxErr = Math.max(s.err1, s.err2, s.err3).toFixed(2);
+                statusBadge.innerHTML = `<i class="fa-solid fa-flask text-amber-600 mr-1"></i> Mode Nyata: Ralat Maksimum ${maxErr}%`;
+                statusBadge.className = "bg-amber-50 text-amber-800 text-xs font-bold px-3 py-1.5 rounded-full border border-amber-200";
+            }
+
+            const maxVal = Math.max(Math.abs(s.I1_ideal), Math.abs(s.I2_ideal), Math.abs(s.I3_ideal), Math.abs(s.I1_display), Math.abs(s.I2_display), Math.abs(s.I3_display), 0.1);
+            [
+                { idx: 1, id: Math.abs(s.I1_ideal), sim: Math.abs(s.I1_display), err: s.err1 },
+                { idx: 2, id: Math.abs(s.I2_ideal), sim: Math.abs(s.I2_display), err: s.err2 },
+                { idx: 3, id: Math.abs(s.I3_ideal), sim: Math.abs(s.I3_display), err: s.err3 }
+            ].forEach(item => {
+                document.getElementById(`chartIdealVal${item.idx}`).innerText = `${item.id.toFixed(3)} A`;
+                document.getElementById(`chartSimVal${item.idx}`).innerText = `${item.sim.toFixed(3)} A`;
+                document.getElementById(`chartDiff${item.idx}`).innerText = `${item.err.toFixed(2)}%`;
+                document.getElementById(`barIdeal${item.idx}`).style.width = `${Math.min(100, (item.id / maxVal) * 100)}%`;
+                document.getElementById(`barSim${item.idx}`).style.width = `${Math.min(100, (item.sim / maxVal) * 100)}%`;
+            });
+
+            if (window.MathJax && window.MathJax.typesetPromise) {
+                MathJax.typesetPromise().catch(() => {});
+            }
+        }
+
+        // ==========================================
+        // RENDER GAMBAR KOMPONEN PADA KANVAS SVG
+        // ==========================================
+        function inspectComponent(branchNum, type, idx, label, valueStr) {
+            const s = currentState;
+            const I_mag = branchNum === 1 ? Math.abs(s.I1_display) : (branchNum === 2 ? Math.abs(s.I2_display) : Math.abs(s.I3_display));
+            let info = `<b>${label} (${valueStr})</b> — Arus Cabang: <b>${I_mag.toFixed(3)} A</b>`;
+
+            if (type === 'V') {
+                const vVal = branches[branchNum].voltages[idx].val;
+                const pSupply = vVal * I_mag;
+                info += ` | Tegangan Sumber: <b>${vVal} V</b> | Daya Sesaat/Aktif: <b>${pSupply.toFixed(2)} W</b>`;
+            } else if (type === 'R') {
+                const rVal = branches[branchNum].resistors[idx];
+                const vDrop = I_mag * rVal;
+                const pLoss = I_mag * I_mag * rVal;
+                info += ` | Tegangan Jatuh: <b>${vDrop.toFixed(2)} V</b> | Disipasi Daya: <b>${pLoss.toFixed(2)} W</b>`;
+            } else if (type === 'L') {
+                const lVal = branches[branchNum].inductors[idx];
+                const xl = 2 * Math.PI * acFrequency * (lVal / 1000);
+                const vDrop = I_mag * xl;
+                const qVar = I_mag * I_mag * xl;
+                info += ` | Reaktansi X<sub>L</sub>: <b>${xl.toFixed(2)} Ω</b> | V<sub>L</sub>: <b>${vDrop.toFixed(2)} V</b> | Daya Reaktif: <b>+${qVar.toFixed(2)} VAR</b>`;
+            } else if (type === 'C') {
+                const cVal = branches[branchNum].capacitors[idx];
+                const xc = 1 / (2 * Math.PI * acFrequency * (cVal / 1e6));
+                const vDrop = I_mag * xc;
+                const qVar = I_mag * I_mag * xc;
+                info += ` | Reaktansi X<sub>C</sub>: <b>${xc.toFixed(2)} Ω</b> | V<sub>C</sub>: <b>${vDrop.toFixed(2)} V</b> | Daya Reaktif: <b>-${qVar.toFixed(2)} VAR</b>`;
+            }
+
+            document.getElementById('probeMessage').innerHTML = info;
+        }
+
+        function renderCircuitSVG() {
+            const layer = document.getElementById('dynamicComponentsLayer');
+            if (!layer) return;
+
+            let svgHtml = '';
+            const branchCoords = {
+                1: { x: 80, yStart: 85, yEnd: 270, textOffset: 22, anchor: 'start' },
+                2: { x: 560, yStart: 85, yEnd: 270, textOffset: -22, anchor: 'end' },
+                3: { x: 320, yStart: 125, yEnd: 280, textOffset: 20, anchor: 'start' }
+            };
+
+            [1, 2, 3].forEach(bNum => {
+                const cfg = branchCoords[bNum];
+                const b = branches[bNum];
+                const items = [];
+
+                b.voltages.forEach((v, idx) => items.push({ type: 'V', idx, data: v }));
+                b.resistors.forEach((r, idx) => items.push({ type: 'R', idx, data: r }));
+                if (supplyType === 'AC') {
+                    b.inductors.forEach((l, idx) => items.push({ type: 'L', idx, data: l }));
+                    b.capacitors.forEach((c, idx) => items.push({ type: 'C', idx, data: c }));
+                }
+
+                const count = items.length;
+                if (count === 0) return;
+                const step = (cfg.yEnd - cfg.yStart) / (count + 1);
+
+                items.forEach((item, i) => {
+                    const cy = cfg.yStart + step * (i + 1);
+                    const cx = cfg.x;
+
+                    if (item.type === 'V') {
+                        const vObj = item.data;
+                        const label = `V${bNum}${item.idx + 1}`;
+                        const valStr = supplyType === 'DC'
+                            ? `${vObj.dir === -1 ? '-' : ''}${vObj.val}V`
+                            : `${vObj.val}V∠${vObj.dir === -1 ? vObj.phase + 180 : vObj.phase}°`;
+
+                        svgHtml += `
+                            <g transform="translate(${cx}, ${cy})" class="svg-comp-hover" onclick="inspectComponent(${bNum}, 'V', ${item.idx}, '${label}', '${valStr}')">
+                                <circle cx="0" cy="0" r="16" fill="#fffbeb" stroke="#d97706" stroke-width="2.5"/>
+                                ${supplyType === 'DC' ? `
+                                    <line x1="-7" y1="${vObj.dir === 1 ? -4 : 4}" x2="7" y2="${vObj.dir === 1 ? -4 : 4}" stroke="#b45309" stroke-width="2.5"/>
+                                    <line x1="-4" y1="${vObj.dir === 1 ? 4 : -4}" x2="4" y2="${vObj.dir === 1 ? 4 : -4}" stroke="#b45309" stroke-width="2"/>
+                                ` : `
+                                    <path d="M -8 0 Q -4 -7 0 0 T 8 0" fill="none" stroke="#4f46e5" stroke-width="2.2"/>
+                                `}
+                                <text x="${cfg.textOffset}" y="4" text-anchor="${cfg.anchor}" font-size="11" font-weight="bold" fill="#b45309">${label}: ${valStr}</text>
+                            </g>
+                        `;
+                    } else if (item.type === 'R') {
+                        const rVal = item.data;
+                        const label = `R${bNum}${item.idx + 1}`;
+                        const valStr = `${rVal}Ω`;
+                        svgHtml += `
+                            <g transform="translate(${cx}, ${cy})" class="svg-comp-hover" onclick="inspectComponent(${bNum}, 'R', ${item.idx}, '${label}', '${valStr}')">
+                                <rect x="-10" y="-16" width="20" height="32" fill="#f8fafc" rx="3"/>
+                                <polyline points="0,-16 0,-12 -7,-9 7,-3 -7,3 7,9 0,12 0,16" fill="none" stroke="#0284c7" stroke-width="2.4" stroke-linejoin="round"/>
+                                <text x="${cfg.textOffset}" y="4" text-anchor="${cfg.anchor}" font-size="11" font-weight="bold" fill="#0369a1">${label}: ${valStr}</text>
+                            </g>
+                        `;
+                    } else if (item.type === 'L') {
+                        const lVal = item.data;
+                        const label = `L${bNum}${item.idx + 1}`;
+                        const valStr = `${lVal}mH`;
+                        svgHtml += `
+                            <g transform="translate(${cx}, ${cy})" class="svg-comp-hover" onclick="inspectComponent(${bNum}, 'L', ${item.idx}, '${label}', '${valStr}')">
+                                <rect x="-10" y="-16" width="20" height="32" fill="#f8fafc" rx="3"/>
+                                <path d="M 0 -16 L 0 -12 C 8 -12, 8 -4, 0 -4 C 8 -4, 8 4, 0 4 C 8 4, 8 12, 0 12 L 0 16" fill="none" stroke="#4f46e5" stroke-width="2.4"/>
+                                <text x="${cfg.textOffset}" y="4" text-anchor="${cfg.anchor}" font-size="11" font-weight="bold" fill="#4338ca">${label}: ${valStr}</text>
+                            </g>
+                        `;
+                    } else if (item.type === 'C') {
+                        const cVal = item.data;
+                        const label = `C${bNum}${item.idx + 1}`;
+                        const valStr = `${cVal}µF`;
+                        svgHtml += `
+                            <g transform="translate(${cx}, ${cy})" class="svg-comp-hover" onclick="inspectComponent(${bNum}, 'C', ${item.idx}, '${label}', '${valStr}')">
+                                <rect x="-12" y="-10" width="24" height="20" fill="#f8fafc"/>
+                                <line x1="0" y1="-14" x2="0" y2="-4" stroke="#0d9488" stroke-width="2.5"/>
+                                <line x1="-10" y1="-4" x2="10" y2="-4" stroke="#0d9488" stroke-width="2.8"/>
+                                <line x1="-10" y1="4" x2="10" y2="4" stroke="#0d9488" stroke-width="2.8"/>
+                                <line x1="0" y1="4" x2="0" y2="14" stroke="#0d9488" stroke-width="2.5"/>
+                                <text x="${cfg.textOffset}" y="4" text-anchor="${cfg.anchor}" font-size="11" font-weight="bold" fill="#0f766e">${label}: ${valStr}</text>
+                            </g>
+                        `;
+                    }
+                });
+            });
+
+            layer.innerHTML = svgHtml;
+
+            const s = currentState;
+            document.getElementById('svgI1Text').textContent = `I1 = ${s.I1_display.toFixed(2)}A`;
+            document.getElementById('svgI2Text').textContent = `I2 = ${s.I2_display.toFixed(2)}A`;
+            document.getElementById('svgI3Text').textContent = `I3 = ${s.I3_display.toFixed(2)}A`;
+
+            updateFlowPath('flow1', isS1On ? s.I1_display : 0);
+            updateFlowPath('flow2', isS2On ? s.I2_display : 0);
+            updateFlowPath('flow3', (isS1On || isS2On) ? s.I3_display : 0);
+        }
+
+        function updateFlowPath(elemId, currentVal) {
+            const flowElem = document.getElementById(elemId);
+            if (!flowElem) return;
+
+            if (Math.abs(currentVal) < 1e-4) {
+                flowElem.style.opacity = '0';
+                return;
+            }
+            flowElem.style.opacity = '0.85';
+
+            if (supplyType === 'DC') {
+                flowElem.setAttribute('class', 'dot-flow-dc');
+                const speed = Math.max(0.25, 1.5 - Math.min(Math.abs(currentVal), 5) * 0.2);
+                flowElem.style.animationDuration = `${speed}s`;
+                flowElem.style.animationDirection = currentVal >= 0 ? 'normal' : 'reverse';
+            } else {
+                flowElem.setAttribute('class', 'dot-flow-ac');
+                const speed = Math.max(0.25, 1.3 - (Math.min(acFrequency, 200) / 250));
+                flowElem.style.animationDuration = `${speed}s`;
+                flowElem.style.animationDirection = 'alternate';
+            }
+        }
+
+        // ==========================================
+        // DOWNLOAD PDF LANGKAH PERHITUNGAN MANUAL (RAPIH & TERSTRUKTUR)
+        // ==========================================
+        function downloadCalculationPDF() {
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                alert('Library PDF sedang dimuat, silakan coba beberapa detik lagi.');
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const s = currentState;
+
+            const identityInput = document.getElementById('studentIdentity').value.trim();
+            const praktikan = identityInput !== '' ? identityInput : 'Praktikan / Mahasiswa';
+            const tanggal = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+            const pageWidth = 210;
+            const pageHeight = 297;
+            const marginX = 14;
+            const contentWidth = pageWidth - (marginX * 2); // 182 mm
+            let y = 18;
+            let pageNum = 1;
+
+            // Normalisasi karakter ke ASCII bersih agar tidak muncul tanda kutip (") atau karakter rusak
+            function cleanAscii(str) {
+                if (str === null || str === undefined) return '';
+                return String(str)
+                    .replace(/∠/g, '<')
+                    .replace(/°/g, ' deg')
+                    .replace(/Ω/g, 'Ohm')
+                    .replace(/µ/g, 'u')
+                    .replace(/ω/g, 'w')
+                    .replace(/Δ/g, 'Delta')
+                    .replace(/−/g, '-')
+                    .replace(/[^ -~]/g, '');
+            }
+
+            function drawHeaderBanner(isContinuation = false) {
+                if (!isContinuation) {
+                    doc.setFillColor(2, 132, 199);
+                    doc.rect(0, 0, pageWidth, 26, 'F');
+                    doc.setTextColor(255, 255, 255);
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(13);
+                    doc.text('LABORATORIUM VISUAL ANALISIS ARUS CABANG', marginX, 11);
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(9);
+                    doc.text(cleanAscii(`Lembar Langkah Perhitungan Rangkaian ${s.supplyType} (KVL, KCL, Aturan Cramer & Neraca Daya)`), marginX, 18.5);
+                    y = 33;
+                } else {
+                    doc.setFillColor(241, 245, 249);
+                    doc.rect(0, 0, pageWidth, 13, 'F');
+                    doc.setTextColor(71, 85, 105);
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(8.5);
+                    doc.text(cleanAscii(`LABORATORIUM VISUAL ANALISIS ARUS CABANG — Lanjutan Perhitungan (${s.supplyType})`), marginX, 8.5);
+                    y = 20;
+                }
+            }
+
+            function drawFooter() {
+                doc.setDrawColor(226, 232, 240);
+                doc.line(marginX, pageHeight - 13, pageWidth - marginX, pageHeight - 13);
+                doc.setFont('helvetica', 'italic');
+                doc.setFontSize(8);
+                doc.setTextColor(100, 116, 139);
+                doc.text('Dicetak otomatis dari Laboratorium Visual Analisis Arus Cabang.', marginX, pageHeight - 8);
+                doc.setFont('helvetica', 'bold');
+                doc.text(`Halaman ${pageNum}`, pageWidth - marginX, pageHeight - 8, { align: 'right' });
+            }
+
+            function checkPageBreak(neededHeight = 14) {
+                if (y + neededHeight > pageHeight - 17) {
+                    drawFooter();
+                    doc.addPage();
+                    pageNum++;
+                    drawHeaderBanner(true);
+                }
+            }
+
+            function addSectionTitle(titleText, isAcTheme = false) {
+                checkPageBreak(14);
+                y += 3;
+                if (isAcTheme) {
+                    doc.setFillColor(238, 242, 255);
+                    doc.setDrawColor(199, 210, 254);
+                    doc.setTextColor(55, 48, 163);
+                } else {
+                    doc.setFillColor(240, 249, 255);
+                    doc.setDrawColor(186, 230, 253);
+                    doc.setTextColor(3, 105, 161);
+                }
+                doc.roundedRect(marginX, y - 4.5, contentWidth, 7.5, 1.5, 1.5, 'FD');
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(9.5);
+                doc.text(cleanAscii(titleText), marginX + 3, y + 0.5);
+                y += 7;
+            }
+
+            function addLine(text, indent = 2, isBold = false, colorRgb = [30, 41, 59], fontSize = 8.5) {
+                const safeText = cleanAscii(text);
+                doc.setFont('courier', isBold ? 'bold' : 'normal');
+                doc.setFontSize(fontSize);
+                doc.setTextColor(colorRgb[0], colorRgb[1], colorRgb[2]);
+
+                const wrappedLines = doc.splitTextToSize(safeText, contentWidth - indent - 3);
+                wrappedLines.forEach((line, idx) => {
+                    checkPageBreak(5.5);
+                    doc.text(line, marginX + indent + (idx > 0 ? 4 : 0), y);
+                    y += 4.5;
+                });
+            }
+
+            function addKeyValueRow(label, value, indent = 3, valColor = [30, 41, 59], isBoldVal = false) {
+                checkPageBreak(5.5);
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(8.5);
+                doc.setTextColor(71, 85, 105);
+                doc.text(cleanAscii(label), marginX + indent, y);
+
+                doc.setFont('courier', isBoldVal ? 'bold' : 'normal');
+                doc.setFontSize(8.5);
+                doc.setTextColor(valColor[0], valColor[1], valColor[2]);
+                const valLines = doc.splitTextToSize(cleanAscii(value), contentWidth - indent - 45);
+                valLines.forEach((line, idx) => {
+                    if (idx > 0) {
+                        y += 4.5;
+                        checkPageBreak(5.5);
+                    }
+                    doc.text(line, marginX + indent + 44, y);
+                });
+                y += 4.6;
+            }
+
+            function formatComplexAscii(cObj, dec = 2) {
+                if (!cObj) return '0.00 + j0.00';
+                const re = cObj.re.toFixed(dec);
+                const sign = cObj.im >= 0 ? '+' : '-';
+                const im = Math.abs(cObj.im).toFixed(dec);
+                return `${re} ${sign} j${im}`;
+            }
+
+            function formatPolarAscii(cObj, decMag = 4, decAng = 2) {
+                if (!cObj) return '0.0000 < 0.00 deg';
+                const mag = cObj.mag().toFixed(decMag);
+                const ang = cObj.angleDeg().toFixed(decAng);
+                return `${mag} < ${ang} deg`;
+            }
+
+            drawHeaderBanner(false);
+
+            // Blok Identitas Praktikan
+            doc.setFillColor(248, 250, 252);
+            doc.setDrawColor(226, 232, 240);
+            doc.roundedRect(marginX, y - 3, contentWidth, 20, 2, 2, 'FD');
+
+            doc.setTextColor(30, 41, 59);
+            doc.setFontSize(9);
+            doc.setFont('helvetica', 'bold');
+            doc.text('Identitas Praktikan :', marginX + 3, y + 2);
+            doc.setFont('helvetica', 'normal');
+            doc.text(cleanAscii(praktikan), marginX + 40, y + 2);
+
+            y += 5.5;
+            doc.setFont('helvetica', 'bold');
+            doc.text('Tanggal Pengujian  :', marginX + 3, y + 2);
+            doc.setFont('helvetica', 'normal');
+            doc.text(cleanAscii(tanggal), marginX + 40, y + 2);
+
+            y += 5.5;
+            doc.setFont('helvetica', 'bold');
+            doc.text('Konfigurasi Aktif   :', marginX + 3, y + 2);
+            doc.setFont('helvetica', 'normal');
+            const freqStr = s.supplyType === 'AC' ? ` | Frekuensi: ${s.acFrequency} Hz` : '';
+            doc.text(cleanAscii(`Tipe ${s.supplyType}${freqStr} | Mode ${s.modeLabel} | Saklar S1: ${s.s1Status}, S2: ${s.s2Status}`), marginX + 40, y + 2);
+
+            y += 9;
+
+            if (s.supplyType === 'DC') {
+                addSectionTitle('1. PENYEDERHANAAN KOMPONEN SERI PER CABANG (DC)', false);
+                addKeyValueRow('Cabang 1 (Kiri):', `V_eq1 = ${s.eq1.vDesc} = ${s.eq1.V_eq.toFixed(2)} V | R_eq1 = ${s.eq1.rDesc} = ${s.eq1.R_eq.toFixed(2)} Ohm`, 2, [3, 105, 161], true);
+                addKeyValueRow('Cabang 2 (Kanan):', `V_eq2 = ${s.eq2.vDesc} = ${s.eq2.V_eq.toFixed(2)} V | R_eq2 = ${s.eq2.rDesc} = ${s.eq2.R_eq.toFixed(2)} Ohm`, 2, [4, 120, 87], true);
+                addKeyValueRow('Cabang 3 (Tengah):', `V_eq3 = ${s.eq3.vDesc} = ${s.eq3.V_eq.toFixed(2)} V | R_eq3 = ${s.eq3.rDesc} = ${s.eq3.R_eq.toFixed(2)} Ohm`, 2, [109, 40, 217], true);
+
+                addSectionTitle('2. PERSAMAAN HUKUM KIRCHHOFF (KCL & KVL)', false);
+                addLine('- Hukum Arus Kirchhoff (KCL Node A) : I3 = I1 + I2', 2, true);
+                y += 1;
+
+                if (isS1On && isS2On) {
+                    addLine('- Hukum Tegangan Kirchhoff (KVL Loop 1 - Kiri):', 2, true);
+                    addLine(`  (R_eq1 + R_eq3)*I1 + R_eq3*I2 = V_eq1 - V_eq3`, 3);
+                    addLine(`  (${s.eq1.R_eq} + ${s.eq3.R_eq})*I1 + ${s.eq3.R_eq}*I2 = ${s.eq1.V_eq} - (${s.eq3.V_eq})`, 3);
+                    addLine(`  => ${s.a1.toFixed(2)}*I1 + ${s.b1.toFixed(2)}*I2 = ${s.c1.toFixed(2)}   ... (Persamaan 1)`, 3, true, [3, 105, 161]);
+                    y += 1.5;
+
+                    addLine('- Hukum Tegangan Kirchhoff (KVL Loop 2 - Kanan):', 2, true);
+                    addLine(`  R_eq3*I1 + (R_eq2 + R_eq3)*I2 = V_eq2 - V_eq3`, 3);
+                    addLine(`  ${s.eq3.R_eq}*I1 + (${s.eq2.R_eq} + ${s.eq3.R_eq})*I2 = ${s.eq2.V_eq} - (${s.eq3.V_eq})`, 3);
+                    addLine(`  => ${s.a2.toFixed(2)}*I1 + ${s.b2.toFixed(2)}*I2 = ${s.c2.toFixed(2)}   ... (Persamaan 2)`, 3, true, [3, 105, 161]);
+
+                    addSectionTitle('3. PENYELESAIAN MATRIKS DENGAN ATURAN CRAMER (IDEAL)', false);
+                    addLine('Bentuk Persamaan Matriks [R][I] = [V]:', 2, true);
+                    addLine(`  [ ${s.a1.toFixed(2)}   ${s.b1.toFixed(2)} ] [ I1 ]   [ ${s.c1.toFixed(2)} ]`, 3);
+                    addLine(`  [ ${s.a2.toFixed(2)}   ${s.b2.toFixed(2)} ] [ I2 ] = [ ${s.c2.toFixed(2)} ]`, 3);
+                    y += 1.5;
+
+                    addLine('a) Determinan Utama (Delta):', 2, true);
+                    addLine(`   Delta   = (${s.a1.toFixed(2)} * ${s.b2.toFixed(2)}) - (${s.b1.toFixed(2)} * ${s.a2.toFixed(2)}) = ${s.D.toFixed(2)}`, 3);
+                    y += 1;
+
+                    addLine('b) Determinan Delta_1 & Arus Cabang 1 (I1):', 2, true);
+                    addLine(`   Delta_1 = (${s.c1.toFixed(2)} * ${s.b2.toFixed(2)}) - (${s.b1.toFixed(2)} * ${s.c2.toFixed(2)}) = ${s.D1.toFixed(2)}`, 3);
+                    addLine(`   I1      = Delta_1 / Delta = ${s.D1.toFixed(2)} / ${s.D.toFixed(2)} = ${s.I1_ideal.toFixed(4)} A`, 3, true, [3, 105, 161]);
+                    y += 1;
+
+                    addLine('c) Determinan Delta_2 & Arus Cabang 2 (I2):', 2, true);
+                    addLine(`   Delta_2 = (${s.a1.toFixed(2)} * ${s.c2.toFixed(2)}) - (${s.c1.toFixed(2)} * ${s.a2.toFixed(2)}) = ${s.D2.toFixed(2)}`, 3);
+                    addLine(`   I2      = Delta_2 / Delta = ${s.D2.toFixed(2)} / ${s.D.toFixed(2)} = ${s.I2_ideal.toFixed(4)} A`, 3, true, [4, 120, 87]);
+                    y += 1;
+
+                    addLine('d) Arus Cabang Tengah (I3) via KCL:', 2, true);
+                    addLine(`   I3      = I1 + I2 = ${s.I1_ideal.toFixed(4)} + (${s.I2_ideal.toFixed(4)}) = ${s.I3_ideal.toFixed(4)} A`, 3, true, [109, 40, 217]);
+                } else if (isS1On && !isS2On) {
+                    addLine('- Saklar S2 Terbuka (OFF) => Cabang 2 terputus (I2 = 0.0000 A)', 2);
+                    addLine(`- I1 = I3 = (V_eq1 - V_eq3) / (R_eq1 + R_eq3) = ${s.c1.toFixed(2)} / ${s.a1.toFixed(2)} = ${s.I1_ideal.toFixed(4)} A`, 2, true, [3, 105, 161]);
+                } else if (!isS1On && isS2On) {
+                    addLine('- Saklar S1 Terbuka (OFF) => Cabang 1 terputus (I1 = 0.0000 A)', 2);
+                    addLine(`- I2 = I3 = (V_eq2 - V_eq3) / (R_eq2 + R_eq3) = ${s.c2.toFixed(2)} / ${s.b2.toFixed(2)} = ${s.I2_ideal.toFixed(4)} A`, 2, true, [4, 120, 87]);
+                } else {
+                    addLine('- Kedua Saklar Terbuka (OFF) => I1 = 0 A, I2 = 0 A, I3 = 0 A', 2, true);
+                }
+
+                addSectionTitle('4. TEGANGAN SIMPUL, NERACA DAYA & PERBANDINGAN PEMBACAAN', false);
+                addKeyValueRow('Tegangan Node A:', `${s.Va_ideal.toFixed(2)} V (Terbaca: ${s.Va_display.toFixed(2)} V)`, 2, [180, 83, 9], true);
+                addKeyValueRow('Neraca Daya Teori:', `P_sumber (${s.P_source_ideal.toFixed(2)} W) = P_resistor (${s.P_res_ideal.toFixed(2)} W)`, 2);
+                addKeyValueRow('Neraca Daya Terbaca:', `P_sumber (${s.P_source_disp.toFixed(2)} W) vs P_resistor (${s.P_res_disp.toFixed(2)} W)`, 2);
+                y += 1.5;
+                addLine(`Ringkasan Arus Cabang (${s.modeLabel}):`, 2, true);
+                addLine(`  * I1 : Ideal = ${s.I1_ideal.toFixed(4)} A | Terbaca = ${s.I1_display.toFixed(4)} A | Ralat = ${s.err1.toFixed(2)}%`, 2, false, [3, 105, 161]);
+                addLine(`  * I2 : Ideal = ${s.I2_ideal.toFixed(4)} A | Terbaca = ${s.I2_display.toFixed(4)} A | Ralat = ${s.err2.toFixed(2)}%`, 2, false, [4, 120, 87]);
+                addLine(`  * I3 : Ideal = ${s.I3_ideal.toFixed(4)} A | Terbaca = ${s.I3_display.toFixed(4)} A | Ralat = ${s.err3.toFixed(2)}%`, 2, false, [109, 40, 217]);
+            } else {
+                const omega = 2 * Math.PI * s.acFrequency;
+                addSectionTitle(`1. IMPEDANSI KOMPLEKS & FASOR SUMBER (f = ${s.acFrequency} Hz, w = ${omega.toFixed(2)} rad/s)`, true);
+
+                // Format bertumpuk yang rapi agar tidak pernah terpotong ke kanan!
+                addLine('a) Cabang 1 (Kiri):', 2, true, [3, 105, 161]);
+                addKeyValueRow('V_eq1 (Polar / Rect):', `${formatPolarAscii(s.eq1.V_c, 2, 1)} V   |   (${formatComplexAscii(s.eq1.V_c, 2)}) V`, 5);
+                addKeyValueRow('Z_eq1 (Impedansi):', `(${formatComplexAscii(s.eq1.Z_c, 2)}) Ohm   [XL = ${s.eq1.XL.toFixed(2)} Ohm, XC = ${s.eq1.XC.toFixed(2)} Ohm]`, 5);
+                y += 1;
+
+                addLine('b) Cabang 2 (Kanan):', 2, true, [4, 120, 87]);
+                addKeyValueRow('V_eq2 (Polar / Rect):', `${formatPolarAscii(s.eq2.V_c, 2, 1)} V   |   (${formatComplexAscii(s.eq2.V_c, 2)}) V`, 5);
+                addKeyValueRow('Z_eq2 (Impedansi):', `(${formatComplexAscii(s.eq2.Z_c, 2)}) Ohm   [XL = ${s.eq2.XL.toFixed(2)} Ohm, XC = ${s.eq2.XC.toFixed(2)} Ohm]`, 5);
+                y += 1;
+
+                addLine('c) Cabang 3 (Tengah):', 2, true, [109, 40, 217]);
+                addKeyValueRow('V_eq3 (Polar / Rect):', `${formatPolarAscii(s.eq3.V_c, 2, 1)} V   |   (${formatComplexAscii(s.eq3.V_c, 2)}) V`, 5);
+                addKeyValueRow('Z_eq3 (Impedansi):', `(${formatComplexAscii(s.eq3.Z_c, 2)}) Ohm   [XL = ${s.eq3.XL.toFixed(2)} Ohm, XC = ${s.eq3.XC.toFixed(2)} Ohm]`, 5);
+
+                addSectionTitle('2. PERSAMAAN HUKUM KIRCHHOFF FASOR KOMPLEKS (KCL & KVL)', true);
+                addLine('- KCL pada Node A : I3 = I1 + I2 (Penjumlahan Vektor Fasor)', 2, true);
+                y += 1;
+
+                if (isS1On && isS2On) {
+                    addLine('- KVL Loop 1 (Kiri)  : (Z_eq1 + Z_eq3)*I1 + Z_eq3*I2 = V_eq1 - V_eq3', 2, true);
+                    addLine(`  (${formatComplexAscii(s.Z11, 2)})*I1 + (${formatComplexAscii(s.Z12, 2)})*I2 = ${formatComplexAscii(s.V1_rhs, 2)}`, 4, false, [55, 48, 163]);
+                    y += 1;
+
+                    addLine('- KVL Loop 2 (Kanan) : Z_eq3*I1 + (Z_eq2 + Z_eq3)*I2 = V_eq2 - V_eq3', 2, true);
+                    addLine(`  (${formatComplexAscii(s.Z21, 2)})*I1 + (${formatComplexAscii(s.Z22, 2)})*I2 = ${formatComplexAscii(s.V2_rhs, 2)}`, 4, false, [55, 48, 163]);
+
+                    addSectionTitle('3. DETERMINAN KOMPLEKS & ATURAN CRAMER (FASOR IDEAL)', true);
+                    const detZ = Complex.sub(Complex.mul(s.Z11, s.Z22), Complex.mul(s.Z12, s.Z21));
+                    const det1 = Complex.sub(Complex.mul(s.V1_rhs, s.Z22), Complex.mul(s.Z12, s.V2_rhs));
+                    const det2 = Complex.sub(Complex.mul(s.Z11, s.V2_rhs), Complex.mul(s.V1_rhs, s.Z21));
+
+                    addKeyValueRow('Determinan Utama (D):', `(${formatComplexAscii(detZ, 2)})   =   ${formatPolarAscii(detZ, 2, 2)}`, 2);
+                    addKeyValueRow('Determinan D1:', `(${formatComplexAscii(det1, 2)})   =   ${formatPolarAscii(det1, 2, 2)}`, 2);
+                    addKeyValueRow('Determinan D2:', `(${formatComplexAscii(det2, 2)})   =   ${formatPolarAscii(det2, 2, 2)}`, 2);
+                } else if (isS1On && !isS2On) {
+                    addLine('- Saklar S2 Terbuka (OFF) => I2 = 0 A | I1 = I3 = (V_eq1 - V_eq3) / (Z_eq1 + Z_eq3)', 2);
+                } else if (!isS1On && isS2On) {
+                    addLine('- Saklar S1 Terbuka (OFF) => I1 = 0 A | I2 = I3 = (V_eq2 - V_eq3) / (Z_eq2 + Z_eq3)', 2);
+                } else {
+                    addLine('- Kedua Saklar Terbuka (OFF) => I1 = 0 A, I2 = 0 A, I3 = 0 A', 2);
+                }
+
+                addSectionTitle('4. HASIL ARUS CABANG FASOR, TEGANGAN SIMPUL & DAYA AC', true);
+
+                // Baris bertumpuk rapi agar tidak terpotong di margin kanan!
+                addLine('a) Arus Cabang 1 (I1):', 2, true, [3, 105, 161]);
+                addKeyValueRow('Ideal (Polar / Rect):', `${formatPolarAscii(s.I1_c, 4, 2)} A   |   (${formatComplexAscii(s.I1_c, 4)}) A`, 5, [3, 105, 161], true);
+                addKeyValueRow('Terbaca / Ralat:', `${formatPolarAscii(s.I1_disp_c, 4, 2)} A   |   Ralat Magnitudo: ${s.err1.toFixed(2)}%`, 5);
+                y += 1;
+
+                addLine('b) Arus Cabang 2 (I2):', 2, true, [4, 120, 87]);
+                addKeyValueRow('Ideal (Polar / Rect):', `${formatPolarAscii(s.I2_c, 4, 2)} A   |   (${formatComplexAscii(s.I2_c, 4)}) A`, 5, [4, 120, 87], true);
+                addKeyValueRow('Terbaca / Ralat:', `${formatPolarAscii(s.I2_disp_c, 4, 2)} A   |   Ralat Magnitudo: ${s.err2.toFixed(2)}%`, 5);
+                y += 1;
+
+                addLine('c) Arus Cabang Tengah (I3 = I1 + I2):', 2, true, [109, 40, 217]);
+                addKeyValueRow('Ideal (Polar / Rect):', `${formatPolarAscii(s.I3_c, 4, 2)} A   |   (${formatComplexAscii(s.I3_c, 4)}) A`, 5, [109, 40, 217], true);
+                addKeyValueRow('Terbaca / Ralat:', `${formatPolarAscii(s.I3_disp_c, 4, 2)} A   |   Ralat Magnitudo: ${s.err3.toFixed(2)}%`, 5);
+                y += 1.5;
+
+                const sApparent = Math.hypot(s.P_res_id, s.Q_res_id);
+                const pf = sApparent > 1e-6 ? (s.P_res_id / sApparent) : 1;
+                const pfType = s.Q_res_id > 0.01 ? 'Lagging (Induktif)' : (s.Q_res_id < -0.01 ? 'Leading (Kapasitif)' : 'Unity (Resistif)');
+
+                addLine('d) Tegangan Simpul Node A & Neraca Daya AC:', 2, true, [180, 83, 9]);
+                addKeyValueRow('Tegangan Node A (Va):', `${formatPolarAscii(s.Va_c, 2, 2)} V   |   (${formatComplexAscii(s.Va_c, 2)}) V`, 5, [180, 83, 9], true);
+                addKeyValueRow('Daya Aktif (P):', `${s.P_res_id.toFixed(2)} W   (Suplai Sumber: ${s.P_src_id.toFixed(2)} W)`, 5);
+                addKeyValueRow('Daya Reaktif (Q):', `${s.Q_res_id.toFixed(2)} VAR`, 5);
+                addKeyValueRow('Daya Semu & PF:', `S = ${sApparent.toFixed(2)} VA   |   cos(phi) = ${pf.toFixed(3)} ${pfType}`, 5);
+            }
+
+            drawFooter();
+            const safeName = praktikan.replace(/[^a-zA-Z0-9]/g, '_');
+            doc.save(`Langkah_Hitung_${s.supplyType}_Arus_Cabang_${safeName}.pdf`);
+        }
+
+        // ==========================================
+        // FITUR LOG DATA PRAKTIKUM & EXPORT EXCEL
+        // ==========================================
+        function recordExperiment() {
+            if (!currentState || currentState.I1_ideal === undefined) return;
+            const record = {
+                id: Date.now(),
+                timestamp: new Date().toLocaleTimeString('id-ID'),
+                ...currentState
+            };
+            experimentLogs.push(record);
+            renderExperimentLogs();
+        }
+
+        function deleteExperimentRow(id) {
+            experimentLogs = experimentLogs.filter(item => item.id !== id);
+            renderExperimentLogs();
+        }
+
+        function clearExperimentLogs() {
+            experimentLogs = [];
+            renderExperimentLogs();
+        }
+
+        function calcMeanAndStd(arr) {
+            const n = arr.length;
+            if (n === 0) return { mean: 0, std: 0 };
+            const mean = arr.reduce((a, b) => a + b, 0) / n;
+            const variance = n > 1 
+                ? arr.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / (n - 1) 
+                : 0;
+            return { mean, std: Math.sqrt(variance) };
+        }
+
+        function renderExperimentLogs() {
+            const tbody = document.getElementById('logTableBody');
+            const tfoot = document.getElementById('logTableFooter');
+
+            if (experimentLogs.length === 0) {
+                tbody.innerHTML = `
+                    <tr id="emptyLogRow">
+                        <td colspan="11" class="px-4 py-8 text-center text-slate-400 font-sans italic">
+                            Belum ada data percobaan yang dicatat. Klik tombol <b class="text-slate-600">"Catat Data"</b> untuk merekam hasil pengukuran saat ini.
+                        </td>
+                    </tr>
+                `;
+                tfoot.classList.add('hidden');
+                return;
+            }
+
+            let rowsHtml = '';
+            experimentLogs.forEach((item, index) => {
+                const isIdeal = item.modeLabel.includes('Ideal');
+                const typeBadge = item.supplyType === 'AC'
+                    ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">AC ${item.acFrequency}Hz</span>`
+                    : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-200">DC</span>`;
+                const modeBadge = isIdeal 
+                    ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Ideal</span>`
+                    : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">${item.modeLabel}</span>`;
+
+                const paramStr = item.supplyType === 'DC'
+                    ? `V1=${item.eq1.V_eq}V, V2=${item.eq2.V_eq}V | R=${item.eq1.R_eq},${item.eq2.R_eq},${item.eq3.R_eq}Ω`
+                    : `Z1=(${item.eq1.Z_c.toRectString(1)})Ω, Z2=(${item.eq2.Z_c.toRectString(1)})Ω`;
+
+                const i1Str = item.supplyType === 'DC' ? `${item.I1_display.toFixed(4)} A` : `${item.I1_disp_c.toPolarString(3, 1)} A`;
+                const i2Str = item.supplyType === 'DC' ? `${item.I2_display.toFixed(4)} A` : `${item.I2_disp_c.toPolarString(3, 1)} A`;
+                const i3Str = item.supplyType === 'DC' ? `${item.I3_display.toFixed(4)} A` : `${item.I3_disp_c.toPolarString(3, 1)} A`;
+
+                rowsHtml += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-3 py-2.5 text-center font-bold text-slate-500">${index + 1}</td>
+                        <td class="px-3 py-2.5 font-sans space-x-1">${typeBadge}${modeBadge}</td>
+                        <td class="px-3 py-2.5 text-[11px] text-slate-600">${paramStr}</td>
+                        <td class="px-3 py-2.5 text-center text-[11px] text-slate-600">S1:${item.s1Status} S2:${item.s2Status}</td>
+                        <td class="px-3 py-2.5 text-right font-bold text-sky-700">${i1Str}</td>
+                        <td class="px-3 py-2.5 text-right font-bold text-emerald-700">${i2Str}</td>
+                        <td class="px-3 py-2.5 text-right font-bold text-purple-700">${i3Str}</td>
+                        <td class="px-3 py-2.5 text-right text-slate-600">${item.err1.toFixed(2)}%</td>
+                        <td class="px-3 py-2.5 text-right text-slate-600">${item.err2.toFixed(2)}%</td>
+                        <td class="px-3 py-2.5 text-right text-slate-600">${item.err3.toFixed(2)}%</td>
+                        <td class="px-3 py-2.5 text-center">
+                            <button onclick="deleteExperimentRow(${item.id})" class="text-rose-600 hover:text-rose-800 transition p-1 cursor-pointer" title="Hapus baris">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+            tbody.innerHTML = rowsHtml;
+
+            const statI1 = calcMeanAndStd(experimentLogs.map(d => Math.abs(d.I1_display)));
+            const statI2 = calcMeanAndStd(experimentLogs.map(d => Math.abs(d.I2_display)));
+            const statI3 = calcMeanAndStd(experimentLogs.map(d => Math.abs(d.I3_display)));
+            const statErr1 = calcMeanAndStd(experimentLogs.map(d => d.err1));
+            const statErr2 = calcMeanAndStd(experimentLogs.map(d => d.err2));
+            const statErr3 = calcMeanAndStd(experimentLogs.map(d => d.err3));
+
+            document.getElementById('avgI1').innerText = statI1.mean.toFixed(4) + ' A';
+            document.getElementById('avgI2').innerText = statI2.mean.toFixed(4) + ' A';
+            document.getElementById('avgI3').innerText = statI3.mean.toFixed(4) + ' A';
+            document.getElementById('avgErr1').innerText = statErr1.mean.toFixed(2) + '%';
+            document.getElementById('avgErr2').innerText = statErr2.mean.toFixed(2) + '%';
+            document.getElementById('avgErr3').innerText = statErr3.mean.toFixed(2) + '%';
+
+            document.getElementById('stdI1').innerText = statI1.std.toFixed(4);
+            document.getElementById('stdI2').innerText = statI2.std.toFixed(4);
+            document.getElementById('stdI3').innerText = statI3.std.toFixed(4);
+
+            tfoot.classList.remove('hidden');
+        }
+
+        function exportToExcel() {
+            if (experimentLogs.length === 0) {
+                alert('Log data praktikum masih kosong! Silakan klik tombol "Catat Data" minimal 1 kali sebelum mengunduh file Excel.');
+                return;
+            }
+
+            if (typeof XLSX === 'undefined') {
+                alert('Library SheetJS (Excel) sedang dimuat. Silakan coba beberapa saat lagi.');
+                return;
+            }
+
+            const identityInput = document.getElementById('studentIdentity').value.trim();
+            const praktikan = identityInput !== '' ? identityInput : 'Praktikan / Kelompok';
+            const tanggal = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+            const sheetData = [
+                ['LAPORAN HASIL PRAKTIKUM — LABORATORIUM VISUAL ANALISIS ARUS CABANG (DC & AC)'],
+                ['Identitas Praktikan / Kelompok', praktikan],
+                ['Tanggal Pengujian', tanggal],
+                ['Jumlah Sampel Percobaan', experimentLogs.length + ' kali pengambilan data'],
+                [],
+                [
+                    'No', 'Waktu', 'Tipe Rangkaian', 'Frekuensi (Hz)', 'Mode Pengukuran',
+                    'V_eq1 (V)', 'V_eq2 (V)', 'V_eq3 (V)',
+                    'R_eq1 (Ohm)', 'R_eq2 (Ohm)', 'R_eq3 (Ohm)',
+                    'Saklar S1', 'Saklar S2',
+                    'I1 Terbaca (A)', 'Sudut I1 (deg)',
+                    'I2 Terbaca (A)', 'Sudut I2 (deg)',
+                    'I3 Terbaca (A)', 'Sudut I3 (deg)',
+                    'Error I1 (%)', 'Error I2 (%)', 'Error I3 (%)',
+                    'Daya Aktif Beban (W)'
+                ]
+            ];
+
+            experimentLogs.forEach((item, idx) => {
+                const ang1 = item.supplyType === 'AC' ? Number(item.I1_disp_c.angleDeg().toFixed(2)) : 0;
+                const ang2 = item.supplyType === 'AC' ? Number(item.I2_disp_c.angleDeg().toFixed(2)) : 0;
+                const ang3 = item.supplyType === 'AC' ? Number(item.I3_disp_c.angleDeg().toFixed(2)) : 0;
+                const pLoad = Number(item.P_res_disp.toFixed(3));
+
+                sheetData.push([
+                    idx + 1,
+                    item.timestamp,
+                    item.supplyType,
+                    item.acFrequency,
+                    item.modeLabel,
+                    item.eq1.V_eq, item.eq2.V_eq, item.eq3.V_eq,
+                    item.eq1.R_eq, item.eq2.R_eq, item.eq3.R_eq,
+                    item.s1Status, item.s2Status,
+                    Number(item.I1_display.toFixed(4)), ang1,
+                    Number(item.I2_display.toFixed(4)), ang2,
+                    Number(item.I3_display.toFixed(4)), ang3,
+                    Number(item.err1.toFixed(2)), Number(item.err2.toFixed(2)), Number(item.err3.toFixed(2)),
+                    pLoad
+                ]);
+            });
+
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(sheetData);
+            ws['!cols'] = [
+                { wch: 5 }, { wch: 11 }, { wch: 14 }, { wch: 14 }, { wch: 18 },
+                { wch: 11 }, { wch: 11 }, { wch: 11 },
+                { wch: 12 }, { wch: 12 }, { wch: 12 },
+                { wch: 11 }, { wch: 11 },
+                { wch: 15 }, { wch: 14 },
+                { wch: 15 }, { wch: 14 },
+                { wch: 15 }, { wch: 14 },
+                { wch: 13 }, { wch: 13 }, { wch: 13 },
+                { wch: 18 }
+            ];
+
+            XLSX.utils.book_append_sheet(wb, ws, 'Data Praktikum Arus Cabang');
+            const safeFilename = praktikan.replace(/[^a-zA-Z0-9]/g, '_');
+            XLSX.writeFile(wb, `Laporan_Analisis_Arus_Cabang_${safeFilename}.xlsx`);
+        }
+
+        // ==========================================
+        // INISIALISASI SAAT HALAMAN DIMUAT
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            renderScenarioButtons();
+            renderBranchEditor();
+            calculateCircuit();
+        });
+    </script>
+</body>
+</html>
