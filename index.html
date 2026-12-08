@@ -1,707 +1,494 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Simulasi Analisis Arus Cabang (KVL, KCL & Aturan Cramer)</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <!-- MathJax Config -->
-    <script>
-        window.MathJax = {
-            tex: {
-                inlineMath: [['$', '$'], ['\\(', '\\)']],
-                displayMath: [['$$', '$$'], ['\\[', '\\]']]
-            },
-            svg: { fontCache: 'global' },
-            startup: {
-                ready: () => {
-                    MathJax.startup.defaultReady();
-                    MathJax.startup.promise.then(() => {
-                        if (typeof calculateCircuit === 'function') calculateCircuit();
-                    });
-                }
-            }
-        };
-    </script>
-    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f8fafc;
-        }
-        
-        /* CSS Animasi Aliran Arus Listrik / Elektron */
-        .dot-flow {
-            stroke-dasharray: 8, 12;
-            animation: dash 1s linear infinite;
-        }
-
-        @keyframes dash {
-            to {
-                stroke-dashoffset: -40;
-            }
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulasi Analisis Arus Cabang (KVL, KCL & Cramer) — Ideal vs Nyata</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- MathJax -->
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']],
+        processEscapes: true
+      },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" async></script>
+  <style>
+    /* Animasi aliran dot SVG */
+    @keyframes dot-flow {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: -24; }
+    }
+    .flowing {
+      stroke-dasharray: 6 6;
+      animation: dot-flow 1.2s linear infinite;
+    }
+    .flowing-fast {
+      stroke-dasharray: 6 6;
+      animation: dot-flow 0.6s linear infinite;
+    }
+    .flowing-slow {
+      stroke-dasharray: 6 6;
+      animation: dot-flow 2.2s linear infinite;
+    }
+    .flowing-reverse {
+      stroke-dasharray: 6 6;
+      animation: dot-flow 1.2s linear infinite reverse;
+    }
+    .flowing-reverse-fast {
+      stroke-dasharray: 6 6;
+      animation: dot-flow 0.6s linear infinite reverse;
+    }
+    .flowing-reverse-slow {
+      stroke-dasharray: 6 6;
+      animation: dot-flow 2.2s linear infinite reverse;
+    }
+    /* Badge & tombol mode */
+    .mode-btn.active {
+      background-color: #2563eb;
+      color: white;
+      box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.4);
+    }
+    .err-btn.active {
+      background-color: #f59e0b;
+      color: white;
+    }
+    .badge-ideal {
+      background-color: #10b981;
+      color: white;
+    }
+    .badge-real {
+      background-color: #f59e0b;
+      color: #1e293b;
+    }
+    .card-ideal {
+      border-color: #10b981;
+    }
+    .card-real {
+      border-color: #f59e0b;
+    }
+    /* Transisi halus */
+    .transition-card {
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 3px; }
+  </style>
 </head>
-<body class="text-slate-800 antialiased pb-12">
+<body class="bg-slate-100 text-slate-800 font-sans antialiased">
+  <div class="max-w-7xl mx-auto px-4 py-8">
 
-    <!-- Header / Navbar -->
-    <header class="bg-indigo-600 text-white shadow-lg py-6 px-4 sm:px-8 mb-8">
-        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
-            <div>
-                <span class="bg-indigo-500 text-xs font-semibold px-2.5 py-1 rounded text-indigo-100 uppercase tracking-wider">Simulasi Rangkaian DC</span>
-                <h1 class="text-2xl sm:text-3xl font-bold mt-1">Metode Analisis Arus Cabang</h1>
-                <p class="text-indigo-200 text-sm mt-0.5">Studi Rangkaian 2 Loop & Dual Saklar Paralel (Hukum Kirchhoff KVL/KCL & Aturan Cramer)</p>
-            </div>
-            <div class="flex items-center gap-3">
-                <span class="text-xs bg-indigo-700/80 px-3 py-2 rounded-lg border border-indigo-400/30">
-                    <i class="fa-solid fa-graduation-cap text-yellow-300 mr-1.5"></i>Tugas Simulasi Interaktif
-                </span>
-            </div>
-        </div>
+    <!-- HEADER -->
+    <header class="text-center mb-10">
+      <h1 class="text-3xl md:text-4xl font-bold text-slate-900 tracking-tight">
+        Simulasi Rangkaian DC — <span class="text-blue-600">Metode Analisis Arus Cabang</span>
+      </h1>
+      <p class="text-slate-600 mt-2 max-w-2xl mx-auto">
+        Studi Rangkaian 2 Loop &amp; Dual Saklar Paralel (Hukum Kirchhoff KVL/KCL &amp; Aturan Cramer)
+      </p>
+      <span class="inline-block mt-3 bg-blue-100 text-blue-800 text-xs font-semibold px-3 py-1 rounded-full">
+        Tugas Simulasi Interaktif — Kondisi Ideal vs. Kondisi Nyata
+      </span>
     </header>
 
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+    <!-- PRESET SKENARIO -->
+    <section class="mb-8">
+      <h2 class="text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2">
+        <span class="bg-blue-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">1</span>
+        Preset Skenario Pengujian Parameter
+      </h2>
+      <div class="flex flex-wrap gap-3">
+        <button onclick="applyPreset(1)" class="preset-btn bg-white border border-slate-300 hover:border-blue-500 hover:shadow-md px-4 py-2 rounded-lg text-sm font-medium transition">
+          Skenario 1: V₁=12V, V₂=6V, R₁=4Ω, R₂=2Ω, R₃=6Ω
+        </button>
+        <button onclick="applyPreset(2)" class="preset-btn bg-white border border-slate-300 hover:border-blue-500 hover:shadow-md px-4 py-2 rounded-lg text-sm font-medium transition">
+          Skenario 2: V₁=9V, V₂=9V, R₁=3Ω, R₂=3Ω, R₃=6Ω
+        </button>
+        <button onclick="applyPreset(3)" class="preset-btn bg-white border border-slate-300 hover:border-blue-500 hover:shadow-md px-4 py-2 rounded-lg text-sm font-medium transition">
+          Skenario 3: V₁=15V, V₂=3V, R₁=5Ω, R₂=2Ω, R₃=4Ω
+        </button>
+      </div>
+    </section>
 
-        <!-- Top Panel: Preset Skenario -->
-        <section class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                        <i class="fa-solid fa-vials text-indigo-600"></i> Preset Skenario Pengujian Parameter
-                    </h2>
-                    <p class="text-xs text-slate-500">Pilih skenario siap pakai untuk pengujian otomatis sesuai syarat tugas</p>
-                </div>
-                <div class="flex flex-wrap gap-2 w-full sm:w-auto">
-                    <button onclick="applyScenario(1)" class="flex-1 sm:flex-none px-4 py-2 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 text-sm font-semibold rounded-lg border border-slate-300 transition flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-1 text-xs"></i> Skenario 1: Simetris Standard
-                    </button>
-                    <button onclick="applyScenario(2)" class="flex-1 sm:flex-none px-4 py-2 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 text-sm font-semibold rounded-lg border border-slate-300 transition flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-2 text-xs"></i> Skenario 2: $V_1$ Dominan
-                    </button>
-                    <button onclick="applyScenario(3)" class="flex-1 sm:flex-none px-4 py-2 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 text-sm font-semibold rounded-lg border border-slate-300 transition flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-3 text-xs"></i> Skenario 3: Arus Balik ($V_2 > V_1$)
-                    </button>
-                </div>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- PANEL KIRI: KONTROL SAKLAR & PARAMETER + MODE SIMULASI -->
+      <aside class="lg:col-span-1 space-y-5">
+        <!-- Kontrol Saklar -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <h2 class="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2">
+            <span class="bg-blue-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">2</span>
+            Kontrol Saklar &amp; Parameter
+          </h2>
+          <p class="text-xs text-slate-500 mb-4">Matikan/hidupkan salah satu saklar secara bebas.</p>
+
+          <!-- Saklar S1 & S2 -->
+          <div class="space-y-4">
+            <div class="flex items-center justify-between bg-slate-50 p-3 rounded-lg border border-slate-200">
+              <div>
+                <span class="font-medium text-slate-700">Loop Kiri (S1)</span>
+                <span class="block text-xs text-slate-500">Sumber V₁</span>
+              </div>
+              <button id="toggleS1" onclick="toggleSwitch(1)" class="relative inline-flex h-7 w-12 items-center rounded-full bg-green-500 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                <span id="knobS1" class="inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 translate-x-6"></span>
+              </button>
             </div>
-        </section>
-
-        <!-- Main Interactive Layout Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            
-            <!-- Left Column: Controls -->
-            <div class="lg:col-span-4 bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-6">
-                <div>
-                    <h2 class="text-lg font-bold text-slate-800 border-b pb-2 flex items-center gap-2">
-                        <i class="fa-solid fa-sliders text-indigo-600"></i> Kontrol Saklar & Parameter
-                    </h2>
-                    <p class="text-xs text-slate-500 mt-1">Matikan/hidupkan salah satu saklar secara bebas.</p>
-                </div>
-
-                <!-- Kontrol Dual Saklar Paralel -->
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="bg-blue-50 p-3 rounded-xl border border-blue-100 text-center space-y-2">
-                        <span class="text-xs font-bold text-blue-600 block uppercase">Loop Kiri (V1)</span>
-                        <button id="s1Btn" onclick="toggleSwitch(1)" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow transition">
-                            <i class="fa-solid fa-power-off"></i> S1: ON
-                        </button>
-                    </div>
-
-                    <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-100 text-center space-y-2">
-                        <span class="text-xs font-bold text-emerald-600 block uppercase">Loop Kanan (V2)</span>
-                        <button id="s2Btn" onclick="toggleSwitch(2)" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow transition">
-                            <i class="fa-solid fa-power-off"></i> S2: ON
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Tegangan V1 -->
-                <div class="space-y-1.5">
-                    <div class="flex justify-between items-center text-sm font-medium">
-                        <label for="v1" class="text-slate-700 flex items-center gap-1.5">
-                            <span class="w-3 h-3 rounded-full bg-blue-500 inline-block"></span> Tegangan $V_1$:
-                        </label>
-                        <span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-mono font-bold text-sm" id="v1Val">12 V</span>
-                    </div>
-                    <input type="range" id="v1" min="0" max="48" step="1" value="12" class="w-full accent-blue-600 cursor-pointer" oninput="calculateCircuit()">
-                </div>
-
-                <!-- Tegangan V2 -->
-                <div class="space-y-1.5">
-                    <div class="flex justify-between items-center text-sm font-medium">
-                        <label for="v2" class="text-slate-700 flex items-center gap-1.5">
-                            <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Tegangan $V_2$:
-                        </label>
-                        <span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded font-mono font-bold text-sm" id="v2Val">6 V</span>
-                    </div>
-                    <input type="range" id="v2" min="0" max="48" step="1" value="6" class="w-full accent-emerald-600 cursor-pointer" oninput="calculateCircuit()">
-                </div>
-
-                <!-- Resistor R1 -->
-                <div class="space-y-1.5 pt-2 border-t border-slate-100">
-                    <div class="flex justify-between items-center text-sm font-medium">
-                        <label for="r1" class="text-slate-700">Resistor Cabang Kiri ($R_1$):</label>
-                        <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-mono font-bold text-sm" id="r1Val">4 Ω</span>
-                    </div>
-                    <input type="range" id="r1" min="1" max="50" step="1" value="4" class="w-full accent-indigo-600 cursor-pointer" oninput="calculateCircuit()">
-                </div>
-
-                <!-- Resistor R2 -->
-                <div class="space-y-1.5">
-                    <div class="flex justify-between items-center text-sm font-medium">
-                        <label for="r2" class="text-slate-700">Resistor Cabang Kanan ($R_2$):</label>
-                        <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-mono font-bold text-sm" id="r2Val">2 Ω</span>
-                    </div>
-                    <input type="range" id="r2" min="1" max="50" step="1" value="2" class="w-full accent-indigo-600 cursor-pointer" oninput="calculateCircuit()">
-                </div>
-
-                <!-- Resistor R3 -->
-                <div class="space-y-1.5">
-                    <div class="flex justify-between items-center text-sm font-medium">
-                        <label for="r3" class="text-slate-700">Resistor Cabang Tengah ($R_3$):</label>
-                        <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-mono font-bold text-sm" id="r3Val">6 Ω</span>
-                    </div>
-                    <input type="range" id="r3" min="1" max="50" step="1" value="6" class="w-full accent-indigo-600 cursor-pointer" oninput="calculateCircuit()">
-                </div>
-
-                <!-- Reset Button -->
-                <button onclick="resetValues()" class="w-full py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium rounded-lg text-sm transition flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-rotate-left"></i> Reset ke Nilai Default
-                </button>
+            <div class="flex items-center justify-between bg-slate-50 p-3 rounded-lg border border-slate-200">
+              <div>
+                <span class="font-medium text-slate-700">Loop Kanan (S2)</span>
+                <span class="block text-xs text-slate-500">Sumber V₂</span>
+              </div>
+              <button id="toggleS2" onclick="toggleSwitch(2)" class="relative inline-flex h-7 w-12 items-center rounded-full bg-green-500 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                <span id="knobS2" class="inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-200 translate-x-6"></span>
+              </button>
             </div>
+          </div>
 
-            <!-- Center/Right Column: Visual Circuit Simulation & Result Cards -->
-            <div class="lg:col-span-8 space-y-6">
-
-                <!-- Interactive SVG Circuit Diagram dengan 2 Saklar Paralel -->
-                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-                    <div class="flex justify-between items-center mb-4">
-                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                            <i class="fa-solid fa-diagram-project text-indigo-600"></i> Skema Rangkaian Simulasi (Dual Switch S1 & S2)
-                        </h2>
-                        <span class="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full flex items-center gap-1.5">
-                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Saklar Paralel Active
-                        </span>
-                    </div>
-                    
-                    <!-- SVG Canvas -->
-                    <div class="w-full overflow-x-auto flex justify-center bg-slate-900 rounded-lg p-4 border border-slate-700 shadow-inner">
-                        <svg viewBox="0 0 600 320" class="w-full max-w-xl h-auto font-sans">
-                            <defs>
-                                <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-                                    <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1e293b" stroke-width="0.5"/>
-                                </pattern>
-                                <marker id="arrow-blue" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b82f6"/>
-                                </marker>
-                                <marker id="arrow-emerald" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#10b981"/>
-                                </marker>
-                                <marker id="arrow-purple" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#a855f7"/>
-                                </marker>
-                            </defs>
-                            <rect width="600" height="320" fill="url(#grid)" rx="8"/>
-
-                            <!-- Base Wires -->
-                            <path d="M 80 160 L 80 50 L 300 50" fill="none" stroke="#334155" stroke-width="4"/>
-                            <path d="M 300 50 L 520 50 L 520 160" fill="none" stroke="#334155" stroke-width="4"/>
-                            <path d="M 300 50 L 300 270" fill="none" stroke="#334155" stroke-width="4"/>
-                            <path d="M 520 160 L 520 270 L 300 270" fill="none" stroke="#334155" stroke-width="4"/>
-                            <path d="M 300 270 L 80 270 L 80 160" fill="none" stroke="#334155" stroke-width="4"/>
-
-                            <!-- JALUR ANIMASI ALIRAN ARUS -->
-                            <path id="flow1" d="M 80 160 L 80 50 L 300 50 L 300 270 L 80 270 L 80 160" fill="none" stroke="#60a5fa" stroke-width="3" class="dot-flow" stroke-linecap="round"/>
-                            <path id="flow2" d="M 520 160 L 520 50 L 300 50 L 300 270 L 520 270 L 520 160" fill="none" stroke="#34d399" stroke-width="3" class="dot-flow" stroke-linecap="round"/>
-                            <path id="flow3" d="M 300 50 L 300 270" fill="none" stroke="#c084fc" stroke-width="4" class="dot-flow" stroke-linecap="round"/>
-
-                            <!-- SAKLAR S1 (Kiri) -->
-                            <g transform="translate(170, 270)">
-                                <circle cx="-20" cy="0" r="4" fill="#cbd5e1"/>
-                                <circle cx="20" cy="0" r="4" fill="#cbd5e1"/>
-                                <line id="switchBlade1" x1="-20" y1="0" x2="18" y2="0" stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round"/>
-                                <text x="0" y="20" text-anchor="middle" font-weight="bold" font-size="11" fill="#fbbf24">Saklar S1</text>
-                            </g>
-
-                            <!-- SAKLAR S2 (Kanan) -->
-                            <g transform="translate(430, 270)">
-                                <circle cx="-20" cy="0" r="4" fill="#cbd5e1"/>
-                                <circle cx="20" cy="0" r="4" fill="#cbd5e1"/>
-                                <line id="switchBlade2" x1="-20" y1="0" x2="18" y2="0" stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round"/>
-                                <text x="0" y="20" text-anchor="middle" font-weight="bold" font-size="11" fill="#fbbf24">Saklar S2</text>
-                            </g>
-
-                            <!-- Nodes -->
-                            <circle cx="300" cy="50" r="5" fill="#f8fafc"/>
-                            <text x="300" y="36" text-anchor="middle" font-weight="bold" font-size="13" fill="#f8fafc">Node A</text>
-                            
-                            <circle cx="300" cy="270" r="5" fill="#f8fafc"/>
-                            <text x="300" y="294" text-anchor="middle" font-weight="bold" font-size="13" fill="#f8fafc">Node B (Ground)</text>
-
-                            <!-- Components -->
-                            <g transform="translate(80, 160)">
-                                <circle cx="0" cy="0" r="18" fill="#1e293b" stroke="#3b82f6" stroke-width="2.5"/>
-                                <text x="0" y="-3" text-anchor="middle" font-weight="bold" font-size="14" fill="#60a5fa">+</text>
-                                <text x="0" y="11" text-anchor="middle" font-weight="bold" font-size="14" fill="#60a5fa">-</text>
-                                <text x="-28" y="4" text-anchor="end" font-weight="bold" font-size="13" fill="#93c5fd" id="svgV1Text">V1 = 12V</text>
-                            </g>
-                            <g transform="translate(180, 50)">
-                                <rect x="-25" y="-10" width="50" height="20" fill="#1e293b" stroke="#94a3b8" stroke-width="2" rx="3"/>
-                                <text x="0" y="-15" text-anchor="middle" font-weight="bold" font-size="12" fill="#cbd5e1" id="svgR1Text">R1 = 4Ω</text>
-                            </g>
-                            <g transform="translate(520, 160)">
-                                <circle cx="0" cy="0" r="18" fill="#1e293b" stroke="#10b981" stroke-width="2.5"/>
-                                <text x="0" y="-3" text-anchor="middle" font-weight="bold" font-size="14" fill="#34d399">+</text>
-                                <text x="0" y="11" text-anchor="middle" font-weight="bold" font-size="14" fill="#34d399">-</text>
-                                <text x="28" y="4" text-anchor="start" font-weight="bold" font-size="13" fill="#6ee7b7" id="svgV2Text">V2 = 6V</text>
-                            </g>
-                            <g transform="translate(410, 50)">
-                                <rect x="-25" y="-10" width="50" height="20" fill="#1e293b" stroke="#94a3b8" stroke-width="2" rx="3"/>
-                                <text x="0" y="-15" text-anchor="middle" font-weight="bold" font-size="12" fill="#cbd5e1" id="svgR2Text">R2 = 2Ω</text>
-                            </g>
-                            <g transform="translate(300, 160)">
-                                <rect x="-10" y="-25" width="20" height="50" fill="#1e293b" stroke="#94a3b8" stroke-width="2" rx="3"/>
-                                <text x="18" y="4" text-anchor="start" font-weight="bold" font-size="12" fill="#cbd5e1" id="svgR3Text">R3 = 6Ω</text>
-                            </g>
-
-                            <!-- Arrows -->
-                            <g id="svgI1Arrow">
-                                <line x1="100" y1="50" x2="135" y2="50" stroke="#3b82f6" stroke-width="3" marker-end="url(#arrow-blue)"/>
-                                <text x="115" y="38" text-anchor="middle" font-weight="bold" font-size="13" fill="#60a5fa" id="svgI1Text">I1</text>
-                            </g>
-                            <g id="svgI2Arrow">
-                                <line x1="500" y1="50" x2="465" y2="50" stroke="#10b981" stroke-width="3" marker-end="url(#arrow-emerald)"/>
-                                <text x="485" y="38" text-anchor="middle" font-weight="bold" font-size="13" fill="#34d399" id="svgI2Text">I2</text>
-                            </g>
-                            <g id="svgI3Arrow">
-                                <line x1="300" y1="75" x2="300" y2="110" stroke="#a855f7" stroke-width="3" marker-end="url(#arrow-purple)"/>
-                                <text x="285" y="95" text-anchor="end" font-weight="bold" font-size="13" fill="#c084fc" id="svgI3Text">I3</text>
-                            </g>
-
-                            <text x="180" y="170" text-anchor="middle" fill="#64748b" font-size="12" font-weight="bold">LOOP 1 ↻</text>
-                            <text x="420" y="170" text-anchor="middle" fill="#64748b" font-size="12" font-weight="bold">LOOP 2 ↺</text>
-                        </svg>
-                    </div>
-                </div>
-
-                <!-- Cards Hasil Arus & Metrik Simpul -->
-                <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                    <div class="bg-blue-50 border border-blue-200 p-4 rounded-xl relative overflow-hidden">
-                        <div class="text-xs font-semibold text-blue-600 uppercase tracking-wide">Arus Cabang 1 ($I_1$)</div>
-                        <div class="text-2xl font-extrabold text-blue-900 mt-1 font-mono" id="cardI1">1.364 A</div>
-                        <div class="text-xs text-blue-700 mt-1 flex items-center gap-1" id="dirI1">
-                            <i class="fa-solid fa-arrow-right"></i> Searah Asumsi
-                        </div>
-                    </div>
-
-                    <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-xl relative overflow-hidden">
-                        <div class="text-xs font-semibold text-emerald-600 uppercase tracking-wide">Arus Cabang 2 ($I_2$)</div>
-                        <div class="text-2xl font-extrabold text-emerald-900 mt-1 font-mono" id="cardI2">-0.273 A</div>
-                        <div class="text-xs text-emerald-700 mt-1 flex items-center gap-1" id="dirI2">
-                            <i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Berlawanan Asumsi
-                        </div>
-                    </div>
-
-                    <div class="bg-purple-50 border border-purple-200 p-4 rounded-xl relative overflow-hidden">
-                        <div class="text-xs font-semibold text-purple-600 uppercase tracking-wide">Arus Tengah ($I_3$)</div>
-                        <div class="text-2xl font-extrabold text-purple-900 mt-1 font-mono" id="cardI3">1.091 A</div>
-                        <div class="text-xs text-purple-700 mt-1 flex items-center gap-1" id="dirI3">
-                            <i class="fa-solid fa-arrow-down"></i> $I_3 = I_1 + I_2$
-                        </div>
-                    </div>
-
-                    <div class="bg-slate-100 border border-slate-300 p-4 rounded-xl relative overflow-hidden">
-                        <div class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Tegangan Node A ($V_A$)</div>
-                        <div class="text-2xl font-extrabold text-slate-900 mt-1 font-mono" id="valVa">6.55 V</div>
-                        <div class="text-xs text-slate-600 mt-1 font-mono">
-                            Daya Total: <span class="font-bold" id="valPtotal">14.73 W</span>
-                        </div>
-                    </div>
-                </div>
-
+          <!-- Parameter Values -->
+          <div class="mt-5 grid grid-cols-2 gap-3 text-sm">
+            <div class="bg-slate-50 p-2 rounded border border-slate-200">
+              <label class="block text-xs text-slate-500">V₁ (Loop Kiri)</label>
+              <input id="V1" type="number" value="12" step="1" min="0" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none" onchange="updateParams()">
+              <span class="text-xs text-slate-400">Volt</span>
             </div>
+            <div class="bg-slate-50 p-2 rounded border border-slate-200">
+              <label class="block text-xs text-slate-500">V₂ (Loop Kanan)</label>
+              <input id="V2" type="number" value="6" step="1" min="0" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none" onchange="updateParams()">
+              <span class="text-xs text-slate-400">Volt</span>
+            </div>
+            <div class="bg-slate-50 p-2 rounded border border-slate-200">
+              <label class="block text-xs text-slate-500">R₁</label>
+              <input id="R1" type="number" value="4" step="1" min="0.1" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none" onchange="updateParams()">
+              <span class="text-xs text-slate-400">Ω</span>
+            </div>
+            <div class="bg-slate-50 p-2 rounded border border-slate-200">
+              <label class="block text-xs text-slate-500">R₂</label>
+              <input id="R2" type="number" value="2" step="1" min="0.1" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none" onchange="updateParams()">
+              <span class="text-xs text-slate-400">Ω</span>
+            </div>
+            <div class="bg-slate-50 p-2 rounded border border-slate-200 col-span-2">
+              <label class="block text-xs text-slate-500">R₃ (Tengah)</label>
+              <input id="R3" type="number" value="6" step="1" min="0.1" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none" onchange="updateParams()">
+              <span class="text-xs text-slate-400">Ω</span>
+            </div>
+          </div>
         </div>
 
-        <!-- Section: Perhitungan Hukum Kirchhoff (KVL & KCL) dan Aturan Cramer -->
-        <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-6">
-            <div>
-                <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2 border-b pb-2">
-                    <i class="fa-solid fa-square-root-variable text-indigo-600"></i> Perhitungan Arus Cabang: Hukum Kirchhoff (KVL & KCL) serta Aturan Cramer
-                </h2>
-                <p class="text-xs text-slate-500 mt-1">Penurunan persamaan Hukum Kirchhoff dan penyelesaian matriks Aturan Cramer secara langsung sesuai nilai parameter aktif.</p>
+        <!-- MODE SIMULASI & RALAT -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <h2 class="text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2">
+            <span class="bg-amber-500 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">3</span>
+            Mode Simulasi
+          </h2>
+          <p class="text-xs text-slate-500 mb-3">Pilih kondisi ideal (teori) atau kondisi nyata (pengukuran acak).</p>
+
+          <!-- Tombol Mode -->
+          <div class="flex gap-2 mb-4">
+            <button id="modeIdeal" onclick="setMode('ideal')" class="mode-btn active flex-1 py-2 px-3 rounded-lg text-sm font-semibold border border-slate-300 bg-white text-slate-700 transition">
+              Kondisi Ideal
+            </button>
+            <button id="modeReal" onclick="setMode('real')" class="mode-btn flex-1 py-2 px-3 rounded-lg text-sm font-semibold border border-slate-300 bg-white text-slate-700 transition">
+              Kondisi Nyata
+            </button>
+          </div>
+
+          <!-- Panel Ralat (hanya tampil saat mode real) -->
+          <div id="errorPanel" class="hidden mt-3 pt-3 border-t border-slate-200">
+            <label class="block text-sm font-medium text-slate-700 mb-2">Persentase Ralat Alat Ukur</label>
+            <div class="flex gap-2 mb-4">
+              <button onclick="setErrorPercent(1)" class="err-btn flex-1 py-2 rounded-lg text-sm font-semibold border border-slate-300 bg-white text-slate-700 transition" data-err="1">1%</button>
+              <button onclick="setErrorPercent(5)" class="err-btn flex-1 py-2 rounded-lg text-sm font-semibold border border-slate-300 bg-white text-slate-700 transition" data-err="5">5%</button>
+              <button onclick="setErrorPercent(10)" class="err-btn flex-1 py-2 rounded-lg text-sm font-semibold border border-slate-300 bg-white text-slate-700 transition" data-err="10">10%</button>
+            </div>
+            <button onclick="rerunMeasurement()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg shadow transition flex items-center justify-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              Run / Ambil Data Acak Ulang
+            </button>
+            <p class="text-xs text-slate-400 mt-2 text-center">Setiap klik akan meng-generate ulang angka pengukuran acak.</p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- PANEL KANAN: SKEMA, HASIL ARUS, PERHITUNGAN, TABEL -->
+      <main class="lg:col-span-2 space-y-6">
+        <!-- SKEMA SVG -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <div class="flex justify-between items-center mb-3">
+            <h2 class="text-lg font-semibold text-slate-800 flex items-center gap-2">
+              <span class="bg-blue-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">4</span>
+              Skema Rangkaian Simulasi (Dual Switch S1 &amp; S2)
+            </h2>
+            <span class="text-xs font-medium px-2 py-1 rounded-full bg-blue-100 text-blue-800">Saklar Paralel Active</span>
+          </div>
+
+          <div class="relative bg-slate-50 rounded-lg p-2 border border-slate-200">
+            <svg viewBox="0 0 680 360" class="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+              <!-- Grid dots -->
+              <defs>
+                <pattern id="dotGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+                  <circle cx="1" cy="1" r="0.7" fill="#cbd5e1" />
+                </pattern>
+              </defs>
+              <rect width="680" height="360" fill="url(#dotGrid)" opacity="0.5"/>
+
+              <!-- Loop Kiri -->
+              <rect x="60" y="60" width="200" height="240" fill="none" stroke="#334155" stroke-width="2.5" rx="4"/>
+              <text x="70" y="50" font-size="12" fill="#475569" font-weight="600">Loop Kiri (V₁)</text>
+
+              <!-- Loop Kanan -->
+              <rect x="420" y="60" width="200" height="240" fill="none" stroke="#334155" stroke-width="2.5" rx="4"/>
+              <text x="430" y="50" font-size="12" fill="#475569" font-weight="600">Loop Kanan (V₂)</text>
+
+              <!-- Cabang tengah -->
+              <line x1="260" y1="100" x2="420" y2="100" stroke="#334155" stroke-width="2.5"/>
+              <line x1="260" y1="260" x2="420" y2="260" stroke="#334155" stroke-width="2.5"/>
+
+              <!-- Komponen R1 (kiri atas) -->
+              <rect x="120" y="55" width="50" height="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+              <text x="130" y="48" font-size="11" fill="#475569" font-weight="600">R₁</text>
+
+              <!-- R2 (kanan atas) -->
+              <rect x="510" y="55" width="50" height="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+              <text x="525" y="48" font-size="11" fill="#475569" font-weight="600">R₂</text>
+
+              <!-- R3 (tengah vertikal) -->
+              <rect x="325" y="160" width="10" height="60" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+              <text x="342" y="195" font-size="11" fill="#475569" font-weight="600">R₃</text>
+
+              <!-- Sumber V1 -->
+              <circle cx="60" cy="180" r="16" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+              <text x="52" y="185" font-size="12" fill="#2563eb" font-weight="700">V₁</text>
+
+              <!-- Sumber V2 -->
+              <circle cx="620" cy="180" r="16" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+              <text x="612" y="185" font-size="12" fill="#2563eb" font-weight="700">V₂</text>
+
+              <!-- Saklar S1 (kiri bawah) -->
+              <g id="switchS1Group">
+                <rect x="90" y="295" width="40" height="10" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2" rx="2"/>
+                <circle cx="95" cy="300" r="4" fill="#475569"/>
+                <circle cx="125" cy="300" r="4" fill="#475569"/>
+                <line id="switchS1Line" x1="95" y1="300" x2="125" y2="300" stroke="#10b981" stroke-width="2.5"/>
+              </g>
+              <text x="80" y="320" font-size="10" fill="#475569">S1</text>
+
+              <!-- Saklar S2 (kanan bawah) -->
+              <g id="switchS2Group">
+                <rect x="550" y="295" width="40" height="10" fill="#e2e8f0" stroke="#64748b" stroke-width="1.2" rx="2"/>
+                <circle cx="555" cy="300" r="4" fill="#475569"/>
+                <circle cx="585" cy="300" r="4" fill="#475569"/>
+                <line id="switchS2Line" x1="555" y1="300" x2="585" y2="300" stroke="#10b981" stroke-width="2.5"/>
+              </g>
+              <text x="540" y="320" font-size="10" fill="#475569">S2</text>
+
+              <!-- Arus I1 (kiri ke kanan, atas) -->
+              <line id="flowI1" x1="120" y1="100" x2="260" y2="100" stroke="#3b82f6" stroke-width="3" class="flowing"/>
+              <text x="160" y="92" font-size="11" fill="#3b82f6" font-weight="700">I₁ →</text>
+
+              <!-- Arus I2 (kanan ke kiri, atas) -->
+              <line id="flowI2" x1="500" y1="100" x2="420" y2="100" stroke="#8b5cf6" stroke-width="3" class="flowing"/>
+              <text x="440" y="92" font-size="11" fill="#8b5cf6" font-weight="700">← I₂</text>
+
+              <!-- Arus I3 (tengah vertikal, atas ke bawah) -->
+              <line id="flowI3" x1="330" y1="120" x2="330" y2="240" stroke="#ec4899" stroke-width="3" class="flowing"/>
+              <text x="340" y="180" font-size="11" fill="#ec4899" font-weight="700">I₃ ↓</text>
+
+              <!-- Node A -->
+              <circle cx="330" cy="100" r="6" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/>
+              <text x="342" y="95" font-size="11" fill="#b45309" font-weight="700">Node A</text>
+            </svg>
+          </div>
+
+          <!-- Ringkasan Hasil Arus & Tegangan -->
+          <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <!-- Card I1 -->
+            <div id="cardI1" class="transition-card bg-blue-50 border-2 border-blue-200 rounded-lg p-3">
+              <div class="flex justify-between items-start">
+                <span class="text-xs font-medium text-blue-700">Arus Cabang 1 (I₁)</span>
+                <span id="dirI1" class="text-[10px] bg-blue-200 text-blue-800 px-1.5 py-0.5 rounded">Searah</span>
+              </div>
+              <div id="valI1" class="text-xl font-bold text-blue-900 mt-1">1.364 A</div>
+              <div id="rangeI1" class="text-[10px] text-slate-500 mt-1 hidden"></div>
+            </div>
+            <!-- Card I2 -->
+            <div id="cardI2" class="transition-card bg-purple-50 border-2 border-purple-200 rounded-lg p-3">
+              <div class="flex justify-between items-start">
+                <span class="text-xs font-medium text-purple-700">Arus Cabang 2 (I₂)</span>
+                <span id="dirI2" class="text-[10px] bg-purple-200 text-purple-800 px-1.5 py-0.5 rounded">Berlawanan</span>
+              </div>
+              <div id="valI2" class="text-xl font-bold text-purple-900 mt-1">-0.273 A</div>
+              <div id="rangeI2" class="text-[10px] text-slate-500 mt-1 hidden"></div>
+            </div>
+            <!-- Card I3 -->
+            <div id="cardI3" class="transition-card bg-pink-50 border-2 border-pink-200 rounded-lg p-3">
+              <div class="flex justify-between items-start">
+                <span class="text-xs font-medium text-pink-700">Arus Tengah (I₃)</span>
+                <span id="dirI3" class="text-[10px] bg-pink-200 text-pink-800 px-1.5 py-0.5 rounded">Searah</span>
+              </div>
+              <div id="valI3" class="text-xl font-bold text-pink-900 mt-1">1.091 A</div>
+              <div id="rangeI3" class="text-[10px] text-slate-500 mt-1 hidden"></div>
+            </div>
+            <!-- Card VA & Daya -->
+            <div id="cardVA" class="transition-card bg-amber-50 border-2 border-amber-200 rounded-lg p-3">
+              <div class="text-xs font-medium text-amber-700">Tegangan Node A (V<sub>A</sub>)</div>
+              <div id="valVA" class="text-xl font-bold text-amber-900 mt-1">6.55 V</div>
+              <div class="text-xs font-medium text-amber-700 mt-2">Daya Total</div>
+              <div id="valPower" class="text-lg font-bold text-amber-900">14.73 W</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PERHITUNGAN KVL/KCL & CRAMER -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <h2 class="text-lg font-semibold text-slate-800 mb-2 flex items-center gap-2">
+            <span class="bg-blue-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">5</span>
+            Perhitungan Arus Cabang: Hukum Kirchhoff (KVL &amp; KCL) serta Aturan Cramer
+          </h2>
+          <p class="text-sm text-slate-500 mb-4">Penurunan persamaan Hukum Kirchhoff dan penyelesaian matriks Aturan Cramer secara langsung sesuai nilai parameter aktif.</p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- KCL/KVL -->
+            <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
+              <h3 class="font-semibold text-slate-700 mb-2 text-sm">1. Perhitungan Hukum Kirchhoff (KCL &amp; KVL)</h3>
+              <div class="text-sm space-y-2 text-slate-600">
+                <p><strong>KCL di Node A:</strong> \(\sum I_{masuk} = \sum I_{keluar} \implies I_3 = I_1 + I_2\)</p>
+                <p><strong>KVL Loop 1:</strong> \(V_1 - I_1R_1 - I_3R_3 = 0 \implies (R_1+R_3)I_1 + R_3I_2 = V_1\)</p>
+                <p><strong>KVL Loop 2:</strong> \(V_2 - I_2R_2 - I_3R_3 = 0 \implies R_3I_1 + (R_2+R_3)I_2 = V_2\)</p>
+                <hr class="border-slate-200 my-2">
+                <p><strong>Substitusi Angka:</strong></p>
+                <p id="eqLoop1">\((4+6)I_1 + 6I_2 = 12 \implies 10I_1 + 6I_2 = 12\)</p>
+                <p id="eqLoop2">\(6I_1 + (2+6)I_2 = 6 \implies 6I_1 + 8I_2 = 6\)</p>
+                <p id="eqKCL">\(I_3 = 1.3636 + (-0.2727) = 1.0909 \text{ A}\)</p>
+              </div>
             </div>
 
-            <!-- 2 Kolom Teori & Substitusi Angka Langsung -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
-                <!-- Kolom 1: Perhitungan KVL & KCL -->
-                <div class="space-y-3 bg-slate-50 p-5 rounded-xl border border-slate-200">
-                    <h3 class="font-bold text-indigo-900 text-base flex items-center gap-2">
-                        <i class="fa-solid fa-book text-indigo-600"></i> 1. Perhitungan Hukum Kirchhoff (KCL & KVL)
-                    </h3>
-                    <div class="bg-white p-3.5 rounded-lg border border-slate-200 text-xs space-y-1.5">
-                        <p>• <b>Hukum Arus Kirchhoff (KCL di Node A):</b><br>
-                        $$\sum I_{\text{masuk}} = \sum I_{\text{keluar}} \implies I_3 = I_1 + I_2$$</p>
-                        <p>• <b>Hukum Tegangan Kirchhoff (KVL Loop 1):</b><br>
-                        $$V_1 - I_1 R_1 - I_3 R_3 = 0 \implies (R_1 + R_3)I_1 + R_3 I_2 = V_1$$</p>
-                        <p>• <b>Hukum Tegangan Kirchhoff (KVL Loop 2):</b><br>
-                        $$V_2 - I_2 R_2 - I_3 R_3 = 0 \implies R_3 I_1 + (R_2 + R_3)I_2 = V_2$$</p>
-                    </div>
-                    <div id="kvlLiveBox" class="bg-indigo-50/70 p-3.5 rounded-lg border border-indigo-200 text-xs space-y-1">
-                        <!-- Substitusi KVL & KCL Real-Time diisi lewat JS -->
-                    </div>
+            <!-- Cramer -->
+            <div class="bg-slate-50 rounded-lg p-4 border border-slate-200">
+              <h3 class="font-semibold text-slate-700 mb-2 text-sm">2. Penyelesaian Matriks (Aturan Cramer)</h3>
+              <div class="text-sm text-slate-600 space-y-2">
+                <p>Bentuk matriks \([A][X] = [B]\):</p>
+                <div class="bg-white p-2 rounded border border-slate-200 inline-block">
+                  \(\begin{bmatrix} R_1+R_3 & R_3 \\ R_3 & R_2+R_3 \end{bmatrix} \begin{bmatrix} I_1 \\ I_2 \end{bmatrix} = \begin{bmatrix} V_1 \\ V_2 \end{bmatrix}\)
                 </div>
-
-                <!-- Kolom 2: Penyelesaian Matriks (Aturan Cramer) -->
-                <div class="space-y-3 bg-slate-50 p-5 rounded-xl border border-slate-200">
-                    <h3 class="font-bold text-indigo-900 text-base flex items-center gap-2">
-                        <i class="fa-solid fa-table-cells text-indigo-600"></i> 2. Penyelesaian Matriks (Aturan Cramer)
-                    </h3>
-                    <div class="bg-white p-3.5 rounded-lg text-xs border border-slate-200 text-center space-y-2">
-                        <p class="text-left text-slate-600">Bentuk matriks $[A][X] = [B]$ dari persamaan SPLDV di samping:</p>
-                        $$\begin{bmatrix} R_1 + R_3 & R_3 \\ R_3 & R_2 + R_3 \end{bmatrix} \begin{bmatrix} I_1 \\ I_2 \end{bmatrix} = \begin{bmatrix} V_1 \\ V_2 \end{bmatrix}$$
-                        <p class="text-left text-slate-600">Rumus rasio determinan Aturan Cramer:</p>
-                        $$I_1 = \frac{\Delta_1}{\Delta}, \quad I_2 = \frac{\Delta_2}{\Delta}, \quad I_3 = I_1 + I_2$$
-                    </div>
-                    <div id="cramerMatrixLive" class="bg-indigo-50/70 p-3.5 rounded-lg border border-indigo-200 text-xs text-center">
-                        <!-- Matriks Angka Real-Time diisi lewat JS -->
-                    </div>
+                <p class="mt-2">Substitusi angka:</p>
+                <div id="matrixNumeric" class="bg-white p-2 rounded border border-slate-200 inline-block">
+                  \(\begin{bmatrix} 10 & 6 \\ 6 & 8 \end{bmatrix} \begin{bmatrix} I_1 \\ I_2 \end{bmatrix} = \begin{bmatrix} 12 \\ 6 \end{bmatrix}\)
                 </div>
+                <hr class="border-slate-200 my-2">
+                <p class="font-medium text-slate-700">Langkah Determinan:</p>
+                <div id="cramerSteps" class="text-xs space-y-1 bg-white p-2 rounded border border-slate-200">
+                  <p>\(\Delta = (10 \times 8) - (6 \times 6) = 80 - 36 = 44\)</p>
+                  <p>\(\Delta_1 = (12 \times 8) - (6 \times 6) = 96 - 36 = 60 \implies I_1 = 60/44 = 1.3636\)</p>
+                  <p>\(\Delta_2 = (10 \times 6) - (12 \times 6) = 60 - 72 = -12 \implies I_2 = -12/44 = -0.2727\)</p>
+                  <p>\(I_3 = I_1 + I_2 = 1.3636 - 0.2727 = 1.0909\)</p>
+                </div>
+              </div>
             </div>
+          </div>
+        </div>
 
-            <!-- Box Langkah Kalkulasi Determinan Cramer Real-Time -->
-            <div class="bg-indigo-50/70 p-5 rounded-xl border border-indigo-200 space-y-3">
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-                    <h4 class="font-bold text-indigo-950 text-sm flex items-center gap-2">
-                        <i class="fa-solid fa-bolt text-amber-500"></i> Langkah Kalkulasi Determinan Aturan Cramer & KCL (Real-Time)
-                    </h4>
-                    <span id="cramerModeBadge" class="text-xs font-semibold bg-indigo-600 text-white px-2.5 py-1 rounded-full">
-                        Mode Aktif: 2 Loop Penuh (S1 ON & S2 ON)
-                    </span>
-                </div>
+        <!-- TABEL PEMBUKTIAN KEAKURATAN -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+            <h2 class="text-lg font-semibold text-slate-800 flex items-center gap-2">
+              <span class="bg-blue-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-sm">6</span>
+              Pembuktian Keakuratan: Perhitungan Manual vs Hasil Simulasi
+            </h2>
+            <span id="accuracyBadge" class="badge-ideal text-xs font-bold px-3 py-1 rounded-full shadow-sm">Mode Ideal — Error 0.00%</span>
+          </div>
+          <p class="text-sm text-slate-500 mb-4">Memenuhi syarat verifikasi keakuratan perhitungan matematika dengan Hukum Kirchhoff (KVL &amp; KCL)</p>
 
-                <div id="cramerLiveBox" class="grid grid-cols-1 md:grid-cols-4 gap-4 font-mono text-xs">
-                    <!-- Diisi otomatis lewat JS -->
-                </div>
-            </div>
-        </section>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700">
+                  <th class="p-2 border border-slate-200 font-semibold">Parameter / Variabel</th>
+                  <th class="p-2 border border-slate-200 font-semibold">Formula Matematika (KVL/KCL)</th>
+                  <th class="p-2 border border-slate-200 font-semibold">Kondisi Ideal (Teori)</th>
+                  <th class="p-2 border border-slate-200 font-semibold">Hasil Simulasi</th>
+                  <th class="p-2 border border-slate-200 font-semibold">Selisih / Error</th>
+                </tr>
+              </thead>
+              <tbody id="accuracyTableBody" class="text-slate-600">
+                <!-- diisi JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
 
-        <!-- Section: Verification Table -->
-        <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b pb-3">
-                <div>
-                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                        <i class="fa-solid fa-calculator text-indigo-600"></i> Pembuktian Keakuratan: Perhitungan Manual vs Hasil Simulasi
-                    </h2>
-                    <p class="text-xs text-slate-500">Memenuhi syarat verifikasi keakuratan perhitungan matematika dengan Hukum Kirchhoff (KVL & KCL)</p>
-                </div>
-                <span class="bg-emerald-100 text-emerald-800 text-xs font-semibold px-2.5 py-1 rounded-full border border-emerald-300" id="statusBadge">
-                    <i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> Status: Terverifikasi (Error 0.00%)
-                </span>
-            </div>
+    <!-- FOOTER -->
+    <footer class="mt-10 text-center text-xs text-slate-400 border-t border-slate-200 pt-4">
+      Simulasi Analisis Arus Cabang — KVL, KCL &amp; Aturan Cramer · Kondisi Ideal vs. Kondisi Nyata
+    </footer>
+  </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left text-slate-600">
-                    <thead class="text-xs text-slate-700 uppercase bg-slate-100 border-b border-slate-200">
-                        <tr>
-                            <th class="px-4 py-3">Parameter / Variabel</th>
-                            <th class="px-4 py-3">Formula Matematika (KVL/KCL)</th>
-                            <th class="px-4 py-3">Perhitungan Manual</th>
-                            <th class="px-4 py-3">Hasil Simulasi Program</th>
-                            <th class="px-4 py-3 text-center">Selisih / Error</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-200 font-mono text-xs sm:text-sm">
-                        <tr>
-                            <td class="px-4 py-3 font-medium font-sans text-slate-900">Arus Cabang 1 ($I_1$)</td>
-                            <td class="px-4 py-3 text-slate-500 font-sans">KVL Loop 1: $V_1 - I_1 R_1 - I_3 R_3 = 0$</td>
-                            <td class="px-4 py-3 font-bold text-blue-700" id="calcI1">1.3636 A</td>
-                            <td class="px-4 py-3 font-bold text-blue-700" id="simI1">1.3636 A</td>
-                            <td class="px-4 py-3 text-center text-emerald-600 font-bold" id="errI1">0.00 %</td>
-                        </tr>
-                        <tr>
-                            <td class="px-4 py-3 font-medium font-sans text-slate-900">Arus Cabang 2 ($I_2$)</td>
-                            <td class="px-4 py-3 text-slate-500 font-sans">KVL Loop 2: $V_2 - I_2 R_2 - I_3 R_3 = 0$</td>
-                            <td class="px-4 py-3 font-bold text-emerald-700" id="calcI2">-0.2727 A</td>
-                            <td class="px-4 py-3 font-bold text-emerald-700" id="simI2">-0.2727 A</td>
-                            <td class="px-4 py-3 text-center text-emerald-600 font-bold" id="errI2">0.00 %</td>
-                        </tr>
-                        <tr>
-                            <td class="px-4 py-3 font-medium font-sans text-slate-900">Arus Tengah ($I_3$)</td>
-                            <td class="px-4 py-3 text-slate-500 font-sans">KCL Node A: $I_3 = I_1 + I_2$</td>
-                            <td class="px-4 py-3 font-bold text-purple-700" id="calcI3">1.0909 A</td>
-                            <td class="px-4 py-3 font-bold text-purple-700" id="simI3">1.0909 A</td>
-                            <td class="px-4 py-3 text-center text-emerald-600 font-bold" id="errI3">0.00 %</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
+  <script>
+    // ======================= STATE =======================
+    const state = {
+      S1: true,          // saklar loop kiri
+      S2: true,          // saklar loop kanan
+      V1: 12,
+      V2: 6,
+      R1: 4,
+      R2: 2,
+      R3: 6,
+      mode: 'ideal',     // 'ideal' | 'real'
+      errorPercent: 5,   // 1, 5, 10 (hanya saat real)
+      measurement: {     // hasil pengukuran nyata (acak) — diisi ulang oleh rerunMeasurement()
+        I1: 0,
+        I2: 0,
+        I3: 0
+      },
+      lastIdeal: {       // cache nilai ideal terakhir
+        I1: 0,
+        I2: 0,
+        I3: 0,
+        VA: 0,
+        power: 0
+      }
+    };
 
-    </main>
+    // ======================= FUNGSI BANTU =======================
+    function formatNumber(n, digits = 3) {
+      return Number(n).toFixed(digits);
+    }
 
-    <!-- JavaScript Logic -->
-    <script>
-        let isS1On = true;
-        let isS2On = true;
+    function clamp(n, min, max) {
+      return Math.min(max, Math.max(min, n));
+    }
 
-        document.addEventListener('DOMContentLoaded', function() {
-            calculateCircuit();
-        });
+    // Hitung determinan & arus ideal via Aturan Cramer
+    function computeIdeal() {
+      const { V1, V2, R1, R2, R3, S1, S2 } = state;
+      // Jika saklar mati, sumber tegangan dianggap 0
+      const v1 = S1 ? Number(V1) : 0;
+      const v2 = S2 ? Number(V2) : 0;
 
-        function toggleSwitch(num) {
-            if (num === 1) {
-                isS1On = !isS1On;
-                const btn = document.getElementById('s1Btn');
-                const blade = document.getElementById('switchBlade1');
-                if (isS1On) {
-                    btn.className = "w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow transition";
-                    btn.innerHTML = '<i class="fa-solid fa-power-off"></i> S1: ON';
-                    blade.setAttribute('x2', '18'); blade.setAttribute('y2', '0'); blade.setAttribute('stroke', '#f59e0b');
-                } else {
-                    btn.className = "w-full py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-lg shadow transition";
-                    btn.innerHTML = '<i class="fa-solid fa-power-off"></i> S1: OFF';
-                    blade.setAttribute('x2', '10'); blade.setAttribute('y2', '-18'); blade.setAttribute('stroke', '#ef4444');
-                }
-            } else if (num === 2) {
-                isS2On = !isS2On;
-                const btn = document.getElementById('s2Btn');
-                const blade = document.getElementById('switchBlade2');
-                if (isS2On) {
-                    btn.className = "w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow transition";
-                    btn.innerHTML = '<i class="fa-solid fa-power-off"></i> S2: ON';
-                    blade.setAttribute('x2', '18'); blade.setAttribute('y2', '0'); blade.setAttribute('stroke', '#f59e0b');
-                } else {
-                    btn.className = "w-full py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-lg shadow transition";
-                    btn.innerHTML = '<i class="fa-solid fa-power-off"></i> S2: OFF';
-                    blade.setAttribute('x2', '10'); blade.setAttribute('y2', '-18'); blade.setAttribute('stroke', '#ef4444');
-                }
-            }
-            calculateCircuit();
-        }
+      const a11 = Number(R1) + Number(R3);
+      const a12 = Number(R3);
+      const a21 = Number(R3);
+      const a22 = Number(R2) + Number(R3);
 
-        function calculateCircuit() {
-            const V1 = parseFloat(document.getElementById('v1').value) || 0;
-            const V2 = parseFloat(document.getElementById('v2').value) || 0;
-            const R1 = parseFloat(document.getElementById('r1').value) || 1;
-            const R2 = parseFloat(document.getElementById('r2').value) || 1;
-            const R3 = parseFloat(document.getElementById('r3').value) || 1;
+      const detA = a11 * a22 - a12 * a21;
+      let I1 = 0, I2 = 0, I3 = 0;
 
-            document.getElementById('v1Val').innerText = V1 + ' V';
-            document.getElementById('v2Val').innerText = V2 + ' V';
-            document.getElementById('r1Val').innerText = R1 + ' Ω';
-            document.getElementById('r2Val').innerText = R2 + ' Ω';
-            document.getElementById('r3Val').innerText = R3 + ' Ω';
+      if (Math.abs(detA) > 1e-12) {
+        const det1 = v1 * a22 - a12 * v2;
+        const det2 = a11 * v2 - v1 * a21;
+        I1 = det1 / detA;
+        I2 = det2 / detA;
+        I3 = I1 + I2;
+      } else {
+        // matriks singular — arus tidak terdefinisi, set 0
+        I1 = I2 = I3 = 0;
+      }
 
-            document.getElementById('svgV1Text').textContent = `V1 = ${V1}V`;
-            document.getElementById('svgV2Text').textContent = `V2 = ${V2}V`;
-            document.getElementById('svgR1Text').textContent = `R1 = ${R1}Ω`;
-            document.getElementById('svgR2Text').textContent = `R2 = ${R2}Ω`;
-            document.getElementById('svgR3Text').textContent = `R3 = ${R3}Ω`;
-
-            let I1 = 0, I2 = 0, I3 = 0;
-            const cramerBox = document.getElementById('cramerLiveBox');
-            const cramerBadge = document.getElementById('cramerModeBadge');
-            const kvlLiveBox = document.getElementById('kvlLiveBox');
-            const cramerMatrixLive = document.getElementById('cramerMatrixLive');
-
-            const a1 = R1 + R3, b1 = R3, c1 = V1;
-            const a2 = R3, b2 = R2 + R3, c2 = V2;
-
-            if (isS1On && isS2On) {
-                // Kedua Saklar TERHUBUNG (Kondisi 2-Loop Cramer)
-                const D = (a1 * b2) - (b1 * a2);
-                const D1 = (c1 * b2) - (b1 * c2);
-                const D2 = (a1 * c2) - (c1 * a2);
-                if (D !== 0) {
-                    I1 = D1 / D;
-                    I2 = D2 / D;
-                    I3 = I1 + I2;
-                }
-
-                kvlLiveBox.innerHTML = `
-                    <div class="font-bold text-indigo-950">Substitusi Angka ke Persamaan KVL & KCL:</div>
-                    <div>• <b>Persamaan Loop 1:</b> $(${R1} + ${R3})I_1 + ${R3}I_2 = ${V1} \\implies \\mathbf{${a1}I_1 + ${b1}I_2 = ${c1}}$</div>
-                    <div>• <b>Persamaan Loop 2:</b> $${R3}I_1 + (${R2} + ${R3})I_2 = ${V2} \\implies \\mathbf{${a2}I_1 + ${b2}I_2 = ${c2}}$</div>
-                    <div>• <b>Bukti KCL (Node A):</b> $I_3 = ${I1.toFixed(4)} + (${I2.toFixed(4)}) = \\mathbf{${I3.toFixed(4)}\\text{ A}}$</div>
-                `;
-
-                cramerMatrixLive.innerHTML = `
-                    <div class="font-bold text-indigo-950 text-left mb-1">Substitusi Angka Matriks $[A][X] = [B]$:</div>
-                    $$\\begin{bmatrix} ${a1} & ${b1} \\\\ ${a2} & ${b2} \\end{bmatrix} \\begin{bmatrix} I_1 \\\\ I_2 \\end{bmatrix} = \\begin{bmatrix} ${c1} \\\\ ${c2} \\end{bmatrix}$$
-                `;
-
-                cramerBadge.innerText = "Mode Aktif: 2 Loop Penuh (Aturan Cramer)";
-                cramerBadge.className = "text-xs font-semibold bg-indigo-600 text-white px-2.5 py-1 rounded-full";
-                cramerBox.innerHTML = `
-                    <div class="bg-white p-3.5 rounded-lg border border-indigo-100 space-y-1">
-                        <div class="font-bold text-slate-700 font-sans">1. Determinan Utama ($\\Delta$)</div>
-                        <div class="text-slate-600">$\\Delta = (${a1} \\times ${b2}) - (${b1} \\times ${a2})$</div>
-                        <div class="text-slate-600">$\\Delta = ${a1 * b2} - ${b1 * a2}$</div>
-                        <div class="text-indigo-700 font-bold text-sm pt-1">$\\Delta = ${D}$</div>
-                    </div>
-                    <div class="bg-white p-3.5 rounded-lg border border-blue-100 space-y-1">
-                        <div class="font-bold text-blue-800 font-sans">2. Determinan $\\Delta_1$ & Arus $I_1$</div>
-                        <div class="text-slate-600">$\\Delta_1 = (${c1} \\times ${b2}) - (${b1} \\times ${c2}) = ${D1}$</div>
-                        <div class="text-blue-700 font-bold text-sm pt-1">$I_1 = \\frac{${D1}}{${D}} = ${I1.toFixed(4)}\\text{ A}$</div>
-                    </div>
-                    <div class="bg-white p-3.5 rounded-lg border border-emerald-100 space-y-1">
-                        <div class="font-bold text-emerald-800 font-sans">3. Determinan $\\Delta_2$ & Arus $I_2$</div>
-                        <div class="text-slate-600">$\\Delta_2 = (${a1} \\times ${c2}) - (${c1} \\times ${a2}) = ${D2}$</div>
-                        <div class="text-emerald-700 font-bold text-sm pt-1">$I_2 = \\frac{${D2}}{${D}} = ${I2.toFixed(4)}\\text{ A}$</div>
-                    </div>
-                    <div class="bg-white p-3.5 rounded-lg border border-purple-100 space-y-1">
-                        <div class="font-bold text-purple-800 font-sans">4. Arus Tengah $I_3$ (KCL)</div>
-                        <div class="text-slate-600">$I_3 = I_1 + I_2$</div>
-                        <div class="text-slate-600">$I_3 = ${I1.toFixed(4)} + (${I2.toFixed(4)})$</div>
-                        <div class="text-purple-700 font-bold text-sm pt-1">$I_3 = ${I3.toFixed(4)}\\text{ A}$</div>
-                    </div>
-                `;
-            } else if (isS1On && !isS2On) {
-                // Hanya S1 ON (Loop Kiri Saja)
-                I1 = V1 / (R1 + R3);
-                I2 = 0;
-                I3 = I1;
-
-                kvlLiveBox.innerHTML = `
-                    <div class="font-bold text-blue-900">Cabang Kanan Terbuka ($I_2 = 0\\text{ A}$) — Loop Tunggal Kiri:</div>
-                    <div>• <b>KVL Loop 1:</b> $V_1 - I_1(R_1 + R_3) = 0 \\implies ${V1} - I_1(${R1} + ${R3}) = 0$</div>
-                    <div>• <b>KCL Node A:</b> $I_3 = I_1 + 0 = \\mathbf{${I3.toFixed(4)}\\text{ A}}$</div>
-                `;
-                cramerMatrixLive.innerHTML = `<div class="text-slate-600 py-4">Matriks 2x2 tereduksi menjadi 1 loop tunggal karena Saklar S2 terbuka (OFF).</div>`;
-
-                cramerBadge.innerText = "Mode Aktif: 1 Loop Kiri (S1 ON, S2 OFF)";
-                cramerBadge.className = "text-xs font-semibold bg-blue-600 text-white px-2.5 py-1 rounded-full";
-                cramerBox.innerHTML = `
-                    <div class="bg-white p-3.5 rounded-lg border border-blue-100 md:col-span-4 space-y-1">
-                        <div class="font-bold text-blue-800 font-sans">Perhitungan Arus Loop 1 ($I_2 = 0\\text{ A}$):</div>
-                        <div class="text-slate-700">$I_1 = I_3 = \\frac{V_1}{R_1 + R_3} = \\frac{${V1}}{${R1} + ${R3}} = \\frac{${V1}}{${R1 + R3}} = \\mathbf{${I1.toFixed(4)}\\text{ A}}$</div>
-                    </div>
-                `;
-            } else if (!isS1On && isS2On) {
-                // Hanya S2 ON (Loop Kanan Saja)
-                I1 = 0;
-                I2 = V2 / (R2 + R3);
-                I3 = I2;
-
-                kvlLiveBox.innerHTML = `
-                    <div class="font-bold text-emerald-900">Cabang Kiri Terbuka ($I_1 = 0\\text{ A}$) — Loop Tunggal Kanan:</div>
-                    <div>• <b>KVL Loop 2:</b> $V_2 - I_2(R_2 + R_3) = 0 \\implies ${V2} - I_2(${R2} + ${R3}) = 0$</div>
-                    <div>• <b>KCL Node A:</b> $I_3 = 0 + I_2 = \\mathbf{${I3.toFixed(4)}\\text{ A}}$</div>
-                `;
-                cramerMatrixLive.innerHTML = `<div class="text-slate-600 py-4">Matriks 2x2 tereduksi menjadi 1 loop tunggal karena Saklar S1 terbuka (OFF).</div>`;
-
-                cramerBadge.innerText = "Mode Aktif: 1 Loop Kanan (S1 OFF, S2 ON)";
-                cramerBadge.className = "text-xs font-semibold bg-emerald-600 text-white px-2.5 py-1 rounded-full";
-                cramerBox.innerHTML = `
-                    <div class="bg-white p-3.5 rounded-lg border border-emerald-100 md:col-span-4 space-y-1">
-                        <div class="font-bold text-emerald-800 font-sans">Perhitungan Arus Loop 2 ($I_1 = 0\\text{ A}$):</div>
-                        <div class="text-slate-700">$I_2 = I_3 = \\frac{V_2}{R_2 + R_3} = \\frac{${V2}}{${R2} + ${R3}} = \\frac{${V2}}{${R2 + R3}} = \\mathbf{${I2.toFixed(4)}\\text{ A}}$</div>
-                    </div>
-                `;
-            } else {
-                // Kedua Saklar OFF
-                I1 = 0; I2 = 0; I3 = 0;
-
-                kvlLiveBox.innerHTML = `<div class="text-rose-700 font-semibold">Semua saklar terbuka (OFF). Tidak ada jalur tertutup sehingga $I_1 = 0, I_2 = 0, I_3 = 0$.</div>`;
-                cramerMatrixLive.innerHTML = `<div class="text-slate-500 py-4">Tidak ada arus yang mengalir (Open Circuit).</div>`;
-
-                cramerBadge.innerText = "Mode Aktif: Rangkaian Terputus (S1 OFF & S2 OFF)";
-                cramerBadge.className = "text-xs font-semibold bg-rose-600 text-white px-2.5 py-1 rounded-full";
-                cramerBox.innerHTML = `
-                    <div class="bg-white p-3.5 rounded-lg border border-rose-100 md:col-span-4 text-rose-700 font-sans font-semibold">
-                        Kedua saklar dalam posisi terbuka (OFF), sehingga tidak ada loop tertutup dan seluruh arus cabang bernilai $0\\text{ A}$.
-                    </div>
-                `;
-            }
-
-            const Va = I3 * R3;
-            const Ptotal = (V1 * I1) + (V2 * I2);
-
-            document.getElementById('cardI1').innerText = I1.toFixed(3) + ' A';
-            document.getElementById('cardI2').innerText = I2.toFixed(3) + ' A';
-            document.getElementById('cardI3').innerText = I3.toFixed(3) + ' A';
-
-            updateDirectionStatus('dirI1', 'svgI1Text', I1, 'Kiri ke Kanan', isS1On);
-            updateDirectionStatus('dirI2', 'svgI2Text', I2, 'Kanan ke Kiri', isS2On);
-            updateDirectionStatus('dirI3', 'svgI3Text', I3, 'Atas ke Bawah', (isS1On || isS2On));
-
-            document.getElementById('valVa').innerText = Va.toFixed(2) + ' V';
-            document.getElementById('valPtotal').innerText = Ptotal.toFixed(2) + ' W';
-
-            document.getElementById('calcI1').innerText = I1.toFixed(4) + ' A';
-            document.getElementById('simI1').innerText = I1.toFixed(4) + ' A';
-            document.getElementById('calcI2').innerText = I2.toFixed(4) + ' A';
-            document.getElementById('simI2').innerText = I2.toFixed(4) + ' A';
-            document.getElementById('calcI3').innerText = I3.toFixed(4) + ' A';
-            document.getElementById('simI3').innerText = I3.toFixed(4) + ' A';
-
-            // Flow Animations pada Skema Rangkaian
-            updateFlowAnimation('flow1', I1, isS1On);
-            updateFlowAnimation('flow2', I2, isS2On);
-            updateFlowAnimation('flow3', I3, (isS1On || isS2On));
-
-            if (window.MathJax && window.MathJax.typesetPromise) {
-                MathJax.typesetPromise().catch(err => console.log(err));
-            }
-        }
-
-        function updateDirectionStatus(elementId, svgId, value, normalDir, isOn) {
-            const el = document.getElementById(elementId);
-            const svgEl = document.getElementById(svgId);
-
-            if (!isOn) {
-                el.innerHTML = `<i class="fa-solid fa-power-off text-rose-500"></i> Saklar Terputus`;
-                if(svgEl) svgEl.textContent = `${svgId.replace('svg','').replace('Text','')}`;
-            } else if (value < 0) {
-                el.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Berlawanan Asumsi (${value.toFixed(3)}A)`;
-                if(svgEl) svgEl.textContent = `${svgId.replace('svg','').replace('Text','')} (Terbalik)`;
-            } else {
-                el.innerHTML = `<i class="fa-solid fa-check text-emerald-500"></i> Searah Asumsi (${normalDir})`;
-                if(svgEl) svgEl.textContent = `${svgId.replace('svg','').replace('Text','')}`;
-            }
-        }
-
-        function updateFlowAnimation(flowId, currentVal, isOn) {
-            const flowElem = document.getElementById(flowId);
-            if (!flowElem) return;
-
-            if (!isOn || Math.abs(currentVal) < 0.001) {
-                flowElem.style.display = 'none';
-                return;
-            }
-
-            flowElem.style.display = 'block';
-            const speed = Math.max(0.2, 1.5 - (Math.abs(currentVal) * 0.4));
-            flowElem.style.animationDuration = `${speed}s`;
-            flowElem.style.animationDirection = 'normal';
-        }
-
-        function applyScenario(num) {
-            if (!isS1On) toggleSwitch(1);
-            if (!isS2On) toggleSwitch(2);
-            if (num === 1) setInputs(12, 6, 4, 2, 6);
-            else if (num === 2) setInputs(24, 2, 2, 8, 4);
-            else if (num === 3) setInputs(4, 20, 10, 2, 5);
-            calculateCircuit();
-        }
-
-        function setInputs(v1, v2, r1, r2, r3) {
-            document.getElementById('v1').value = v1;
-            document.getElementById('v2').value = v2;
-            document.getElementById('r1').value = r1;
-            document.getElementById('r2').value = r2;
-            document.getElementById('r3').value = r3;
-        }
-
-        function resetValues() {
-            applyScenario(1);
-        }
-    </script>
-</body>
-</html>
+      // VA = I3 * R3 (tegangan node A terhadap ground)
